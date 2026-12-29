@@ -40,6 +40,7 @@ struct GitInitializationFlow: View {
     @State private var remotes: [InitializationRemote] = []
     @State private var isInitialized = false
     @State private var isWorking = false
+    @State private var isInitializationConfirmationPresented = false
     @State private var repositoryName: String
     @State private var repositoryDescription = ""
     @State private var message: String?
@@ -87,6 +88,11 @@ struct GitInitializationFlow: View {
             Task { await refreshRepositoryState() }
         }
         .onChange(of: currentDirectory) { _, _ in loadFiles() }
+        .alert("Git initialized", isPresented: $isInitializationConfirmationPresented) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Git has been initialized for \(root.lastPathComponent). Your files have not been committed.")
+        }
     }
 
     private var header: some View {
@@ -338,6 +344,7 @@ struct GitInitializationFlow: View {
             try appendIgnoreRules()
             isInitialized = true
             setMessage("Git initialized on the main branch. Local files have not been committed.", isError: false)
+            isInitializationConfirmationPresented = true
             await loadRemotes()
             NotificationCenter.default.post(
                 name: .northPoleRepositoryInitialized,

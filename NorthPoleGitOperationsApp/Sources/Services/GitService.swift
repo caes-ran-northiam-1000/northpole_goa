@@ -195,6 +195,50 @@ struct GitService: Sendable {
         return output.split(whereSeparator: \.isNewline).map(String.init)
     }
 
+    func remoteURL(
+        named name: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws -> String {
+        try await runGitOutput(["remote", "get-url", name], in: root, overridePath: overridePath)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    func addRemote(
+        named name: String,
+        url: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedName.isEmpty,
+              !normalizedName.hasPrefix("-"),
+              !normalizedName.contains(where: \.isNewline) else {
+            throw GitServiceError.invalidRemoteName
+        }
+        guard !normalizedURL.isEmpty,
+              !normalizedURL.contains(where: \.isNewline) else {
+            throw GitServiceError.invalidRemoteURL
+        }
+        try await runGit(
+            ["remote", "add", normalizedName, normalizedURL],
+            in: root,
+            overridePath: overridePath
+        )
+    }
+
+    func removeRemote(
+        named name: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        guard !name.isEmpty, !name.hasPrefix("-"), !name.contains(where: \.isNewline) else {
+            throw GitServiceError.invalidRemoteName
+        }
+        try await runGit(["remote", "remove", name], in: root, overridePath: overridePath)
+    }
+
     func checkoutBranch(_ branch: String, in root: URL, overridePath: String? = nil) async throws {
         try await runGit(["switch", branch], in: root, overridePath: overridePath)
     }
@@ -684,6 +728,8 @@ enum GitServiceError: Error, LocalizedError, Sendable {
     case dirtyWorkingTree
     case notGitRepository
     case missingUpstream
+    case invalidRemoteName
+    case invalidRemoteURL
     case remoteBranchAlreadyExists(String)
     case remoteBranchNotFound(String)
     case remoteBranchNameUnchanged(String)
@@ -704,6 +750,8 @@ enum GitServiceError: Error, LocalizedError, Sendable {
         case .dirtyWorkingTree: "Commit or stash your working-tree changes before switching branches or bringing changes."
         case .notGitRepository: "This folder is not inside a Git repository."
         case .missingUpstream: "This branch does not have an upstream configured."
+        case .invalidRemoteName: "Enter a valid remote name."
+        case .invalidRemoteURL: "Enter a valid remote URL."
         case .remoteBranchAlreadyExists(let name): "Remote branch \(name) already exists."
         case .remoteBranchNotFound(let name): "Remote branch \(name) was not found on the selected remote."
         case .remoteBranchNameUnchanged(let name): "Remote branch \(name) already has that name."

@@ -42,6 +42,13 @@ struct GitPanel: View {
             if selectedSection == .myRepo {
                 GitMyRepositoriesPanel()
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if selectedSection == .moreOperations, let folderURL {
+                GitMoreOperationsPanel(
+                    folderURL: status?.root ?? folderURL,
+                    gitOverridePath: gitOverridePath,
+                    onRefresh: refresh
+                )
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else if let status {
                 if selectedSection == .branches {
                     GitBranchesPanel(
@@ -663,6 +670,7 @@ private enum GitPanelSection: String, CaseIterable, Hashable, Identifiable {
     case branches
     case history
     case myRepo
+    case moreOperations
 
     var id: Self { self }
 
@@ -672,6 +680,7 @@ private enum GitPanelSection: String, CaseIterable, Hashable, Identifiable {
         case .branches: "Branches"
         case .history: "History"
         case .myRepo: "My Repo"
+        case .moreOperations: "More operations"
         }
     }
 }

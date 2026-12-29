@@ -271,6 +271,7 @@ struct NorthPoleMainView: View {
                     .contentShape(Rectangle())
             }
             .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
             .help("Repository actions")
             .accessibilityLabel("Actions for \(repository.lastPathComponent)")
         }

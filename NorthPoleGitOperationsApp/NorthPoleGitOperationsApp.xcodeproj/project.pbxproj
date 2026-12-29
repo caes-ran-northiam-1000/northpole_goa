@@ -101,6 +101,7 @@
 		7A80A6A1E1C2776EE78620B4 /* FileDragPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = EAA12126927E8DBF2D77BB94 /* FileDragPreview.swift */; };
 		7B7C705C92D03C8BE4E5E79A /* copy.svg in Resources */ = {isa = PBXBuildFile; fileRef = E5374F84E469CCBE7DBDFF2D /* copy.svg */; };
 		7CDF7A9E205BC7A9E5CDB178 /* MainView+Pins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84CCCF9740E32DA8676C8B1F /* MainView+Pins.swift */; };
+		7D101E7C7FADB24C88EAF2DB /* GitMoreOperationsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C64EBB8FB06DCD001EB3F0DC /* GitMoreOperationsPanel.swift */; };
 		7E16FB05787D0C418D9837AD /* WindowModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = D40629EC8E5DE7435DDFBD38 /* WindowModel.swift */; };
 		7EF3B6E49C91AAEE35BBB86A /* SearchHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD6F0F1EF3743EE54672E374 /* SearchHistoryStore.swift */; };
 		7F7B111111F7F5E76C6A2FCE /* DuplicateFilesSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B4B4E7B9A4F935C5F1A15F8 /* DuplicateFilesSheet.swift */; };
@@ -338,6 +339,7 @@
 		BC87B93153B26FDF9CFFD14A /* FolderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderCard.swift; sourceTree = "<group>"; };
 		BCBE1CC59ACA95C640B87FF0 /* DuplicateFileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateFileService.swift; sourceTree = "<group>"; };
 		BD6F0F1EF3743EE54672E374 /* SearchHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryStore.swift; sourceTree = "<group>"; };
+		C64EBB8FB06DCD001EB3F0DC /* GitMoreOperationsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitMoreOperationsPanel.swift; sourceTree = "<group>"; };
 		C7E53488B467DC0D66232608 /* FileOperationSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileOperationSnapshot.swift; sourceTree = "<group>"; };
 		C805BF1E057AC4AFA75148F2 /* GitBranchSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitBranchSheets.swift; sourceTree = "<group>"; };
 		C81608BDCEF2ED78ECD14DE0 /* NorthPoleGitOperationsApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NorthPoleGitOperationsApp.swift; sourceTree = "<group>"; };
@@ -429,6 +431,7 @@
 				9363C4DE062ABB3CB143BDBB /* GitFileHistorySheet.swift */,
 				1B622AEA4047777B97F0495D /* GitHighlightedDiffView.swift */,
 				46655A0E6A6CFB22DC93324E /* GitHistoryPanel.swift */,
+				C64EBB8FB06DCD001EB3F0DC /* GitMoreOperationsPanel.swift */,
 				2AF7168722F57464454FBC0B /* GitMyRepositoriesPanel.swift */,
 				49C66ABAC56E6E0326AF3962 /* GitPanel.swift */,
 				59E3441B8CF6BD7F9DE98849 /* InfoInspector.swift */,
@@ -887,6 +890,7 @@
 				CA1734AA216017A3EC62D7C4 /* GitHubStatusService.swift in Sources */,
 				DBC3B87150EDAC58C38CEEEC /* GitInitializationFlow.swift in Sources */,
 				AEE866049FFACBDDF196D02E /* GitModels.swift in Sources */,
+				7D101E7C7FADB24C88EAF2DB /* GitMoreOperationsPanel.swift in Sources */,
 				8DFEC97F37E946D9ABF0FC34 /* GitMyRepositoriesPanel.swift in Sources */,
 				99184FFC9DFD669A32CEB31F /* GitPanel.swift in Sources */,
 				5EA3873B62482A9508829F43 /* GitRepositoryStateBroker.swift in Sources */,
