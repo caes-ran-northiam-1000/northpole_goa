@@ -54,7 +54,7 @@ enum GitHubConnectionError: LocalizedError {
         case .denied:
             return "GitHub authorization was denied."
         case .unexpectedScope:
-            return "GitHub returned permissions other than public_repo and read:user. Review the OAuth grant in GitHub settings, then reconnect."
+            return "GitHub returned permissions other than public_repo, read:user, and workflow. Review the OAuth grant in GitHub settings, then reconnect."
         case .credentialUnavailable:
             return "The GitHub credential is unavailable in Keychain."
         case .keychain(let status):
@@ -188,7 +188,7 @@ actor GitHubOAuthService {
             to: "https://github.com/login/device/code",
             fields: [
                 "client_id": Self.clientID,
-                "scope": "public_repo read:user"
+                "scope": "public_repo read:user workflow"
             ]
         )
         let response = try JSONDecoder().decode(DeviceCodeResponse.self, from: data)
@@ -249,7 +249,7 @@ actor GitHubOAuthService {
             let grantedScopes = Set(
                 (response.scope ?? "").split { $0 == " " || $0 == "," }.map(String.init)
             )
-            guard grantedScopes == Set(["public_repo", "read:user"]) else {
+            guard grantedScopes == Set(["public_repo", "read:user", "workflow"]) else {
                 throw GitHubConnectionError.unexpectedScope
             }
             let accountLogin = try await fetchAccountLogin(token: token)

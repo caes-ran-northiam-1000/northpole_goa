@@ -61,6 +61,7 @@
 		47F45C90F4F351DC882C5C87 /* QuickActionsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB489B1103734B6602C66B15 /* QuickActionsPanel.swift */; };
 		480315D6898BB8848BDD4A77 /* FeatureFlags.swift in Sources */ = {isa = PBXBuildFile; fileRef = DF7F86DA337179A0B9A03617 /* FeatureFlags.swift */; };
 		4807D24E68F3DAC055989122 /* WorkspaceToolsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41619CF240C9A7CB7B96CB9D /* WorkspaceToolsSheet.swift */; };
+		4AEE9DE1EED1EB4949EFFC66 /* NorthPoleWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4084A3FBE86EDAA5CEBD31B8 /* NorthPoleWorkspace.swift */; };
 		4C745E05074D145C7281E571 /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25EBAB4D6D1717329D894E53 /* SettingsStore.swift */; };
 		4EC429087EAA7092943B7808 /* FileOperationCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB7241243D89E62FEE1BDC02 /* FileOperationCenter.swift */; };
 		4F690F1EDB7F1349BC6A5C6D /* MainView+ConflictTransfers.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE19145618FF8F91545ECD0 /* MainView+ConflictTransfers.swift */; };
@@ -252,6 +253,7 @@
 		3C486151AEEF4B6E95343CFE /* Metrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Metrics.swift; sourceTree = "<group>"; };
 		3DA764814E179C326FA05DB5 /* ContextMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextMenus.swift; sourceTree = "<group>"; };
 		3EF2DB3326925BA8FD8E05B9 /* NativeFileDragHandle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeFileDragHandle.swift; sourceTree = "<group>"; };
+		4084A3FBE86EDAA5CEBD31B8 /* NorthPoleWorkspace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NorthPoleWorkspace.swift; sourceTree = "<group>"; };
 		40AA65273CED4B96C65D39D6 /* ShortcutRegistry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutRegistry.swift; sourceTree = "<group>"; };
 		41619CF240C9A7CB7B96CB9D /* WorkspaceToolsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceToolsSheet.swift; sourceTree = "<group>"; };
 		41F099C0B2115BEB90D64E8A /* MainView+Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainView+Support.swift"; sourceTree = "<group>"; };
@@ -498,6 +500,7 @@
 				6BC52096549DA5A9110C4233 /* GitModels.swift */,
 				CDF1CFA8614A4E537FA0B517 /* Location.swift */,
 				36B8FD4193204561D35C9247 /* Location+Title.swift */,
+				4084A3FBE86EDAA5CEBD31B8 /* NorthPoleWorkspace.swift */,
 				783A61B9D870275EE3FE9C97 /* SearchModel.swift */,
 				E7E790B991811D9F940CA151 /* SearchQuery.swift */,
 				EB4B1C7B654CE5686FEAEF6F /* SearchWindow.swift */,
@@ -923,6 +926,7 @@
 				21BFEFD15E231D33038BBC09 /* NativeFileDragHandle.swift in Sources */,
 				D2E6E619C11D1B198A6D3F08 /* NorthPoleGitOperationsApp.swift in Sources */,
 				A3489DDB8958084A6BC835ED /* NorthPoleMainView.swift in Sources */,
+				4AEE9DE1EED1EB4949EFFC66 /* NorthPoleWorkspace.swift in Sources */,
 				2BFD22ABAEE1D6D34F42D743 /* OperationHistoryStore.swift in Sources */,
 				D45B64F24A483C7E9BD8E83F /* OptionsPanel.swift in Sources */,
 				37FF32AF0E8503791805A6BA /* PersistenceStore.swift in Sources */,

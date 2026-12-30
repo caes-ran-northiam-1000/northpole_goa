@@ -19,8 +19,23 @@ private struct InitializationFile: Identifiable, Hashable {
     let relativePath: String
     let url: URL
     let isDirectory: Bool
+    let fileSize: Int64?
 
     var id: String { relativePath }
+}
+
+private enum InitializationSortMode: String, CaseIterable, Identifiable {
+    case name
+    case size
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .name: "Name"
+        case .size: "Size"
+        }
+    }
 }
 
 private struct InitializationRemote: Identifiable {
@@ -36,6 +51,11 @@ struct GitInitializationFlow: View {
 
     @State private var currentDirectory: URL
     @State private var files: [InitializationFile] = []
+    @State private var sortMode = InitializationSortMode.name
+    @State private var showSize = false
+    @State private var folderSizes: [String: Int64] = [:]
+    @State private var folderSizeErrors: [String: String] = [:]
+    @State private var folderSizeTask: Task<Void, Never>?
     @State private var ignoredPaths = Set<String>()
     @State private var remotes: [InitializationRemote] = []
     @State private var isInitialized = false
@@ -43,6 +63,8 @@ struct GitInitializationFlow: View {
     @State private var isInitializationConfirmationPresented = false
     @State private var repositoryName: String
     @State private var repositoryDescription = ""
+    @State private var firstCommitMessage = "Initial commit"
+    @State private var selectedPublishRemote: String?
     @State private var message: String?
     @State private var isError = false
 
@@ -88,6 +110,9 @@ struct GitInitializationFlow: View {
             Task { await refreshRepositoryState() }
         }
         .onChange(of: currentDirectory) { _, _ in loadFiles() }
+        .onChange(of: sortMode) { _, _ in updateFolderSizes() }
+        .onChange(of: showSize) { _, _ in updateFolderSizes() }
+        .onDisappear { folderSizeTask?.cancel() }
         .alert("Git initialized", isPresented: $isInitializationConfirmationPresented) {
             Button("OK", role: .cancel) {}
         } message: {
@@ -156,6 +181,25 @@ struct GitInitializationFlow: View {
                     .truncationMode(.middle)
             }
 
+            HStack(spacing: 12) {
+                Menu {
+                    Picker("Sort by", selection: $sortMode) {
+                        ForEach(InitializationSortMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                } label: {
+                    Label("Sort: \(sortMode.title)", systemImage: "arrow.up.arrow.down")
+                        .rbwmFont(size: 11, weight: .medium)
+                }
+                .menuStyle(.borderlessButton)
+                .help("Sort folders and files")
+
+                Toggle("Show size", isOn: $showSize)
+                    .toggleStyle(.checkbox)
+                    .rbwmFont(size: 11)
+            }
+
             if files.isEmpty {
                 ContentUnavailableView(
                     "This folder is empty",
@@ -164,7 +208,7 @@ struct GitInitializationFlow: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(files) { file in
+                List(sortedFiles) { file in
                     HStack(spacing: 8) {
                         Image(systemName: file.isDirectory ? "folder" : "doc")
                             .foregroundStyle(file.isDirectory ? Color.themeAccent : Color.textSecondary)
@@ -181,6 +225,14 @@ struct GitInitializationFlow: View {
                         }
                         .buttonStyle(.plain)
                         .disabled(!file.isDirectory)
+                        if showSize {
+                            Text(sizeDescription(for: file))
+                                .rbwmFont(size: 10)
+                                .foregroundStyle(Color.textSecondary)
+                                .lineLimit(1)
+                                .frame(minWidth: 72, alignment: .trailing)
+                                .help(folderSizeErrors[file.url.standardizedFileURL.path] ?? "")
+                        }
                         Toggle(
                             "Ignore",
                             isOn: Binding(
@@ -296,6 +348,8 @@ struct GitInitializationFlow: View {
                     }
                     .padding(12)
                     .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+
+                    firstCommitSection
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -304,28 +358,147 @@ struct GitInitializationFlow: View {
         .disabled(!isInitialized)
     }
 
+    @ViewBuilder
+    private var firstCommitSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("First commit and publish")
+                .rbwmFont(size: 14, weight: .semibold)
+            Text("Review ignored files, then stage and publish your project to the configured remote.")
+                .rbwmFont(size: 11)
+                .foregroundStyle(Color.textSecondary)
+
+            if remotes.isEmpty {
+                Label("Configure a remote above to publish this repository.", systemImage: "link")
+                    .rbwmFont(size: 11)
+                    .foregroundStyle(Color.textSecondary)
+            } else {
+                Picker("Remote", selection: $selectedPublishRemote) {
+                    Text("Choose a remote").tag(Optional<String>.none)
+                    ForEach(remotes) { remote in
+                        Text(remote.name).tag(Optional(remote.name))
+                    }
+                }
+                .disabled(isWorking)
+
+                TextField("Commit message", text: $firstCommitMessage)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isWorking)
+
+                Button {
+                    Task { await stageAllFiles() }
+                } label: {
+                    if isWorking {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Stage all", systemImage: "plus.square.on.square")
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(isWorking)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button {
+                    Task { await makeFirstCommitAndPublish() }
+                } label: {
+                    if isWorking {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Make first commit and publish", systemImage: "arrow.up.circle.fill")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(
+                    isWorking
+                        || selectedPublishRemote == nil
+                        || firstCommitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(12)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private func loadFiles() {
         do {
             let urls = try FileManager.default.contentsOfDirectory(
                 at: currentDirectory,
-                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey],
                 options: []
             )
             let rootPath = root.path.hasSuffix("/") ? root.path : root.path + "/"
             files = try urls.compactMap { url in
                 guard url.lastPathComponent != ".git" else { return nil }
-                let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+                let values = try url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .fileSizeKey])
                 let isDirectory = values.isDirectory == true && values.isSymbolicLink != true
                 let relativePath = String(url.standardizedFileURL.path.dropFirst(rootPath.count))
-                return InitializationFile(relativePath: relativePath, url: url, isDirectory: isDirectory)
+                return InitializationFile(
+                    relativePath: relativePath,
+                    url: url,
+                    isDirectory: isDirectory,
+                    fileSize: isDirectory ? nil : values.fileSize.map(Int64.init)
+                )
             }
-            .sorted {
-                if $0.isDirectory != $1.isDirectory { return $0.isDirectory }
-                return $0.url.lastPathComponent.localizedStandardCompare($1.url.lastPathComponent) == .orderedAscending
-            }
+            updateFolderSizes()
         } catch {
             files = []
             setMessage(error.localizedDescription, isError: true)
+        }
+    }
+
+    private var sortedFiles: [InitializationFile] {
+        files.sorted { first, second in
+            if first.isDirectory != second.isDirectory { return first.isDirectory }
+            if sortMode == .size {
+                let firstSize = first.isDirectory
+                    ? folderSizes[first.url.standardizedFileURL.path]
+                    : first.fileSize
+                let secondSize = second.isDirectory
+                    ? folderSizes[second.url.standardizedFileURL.path]
+                    : second.fileSize
+                if firstSize != secondSize {
+                    return (firstSize ?? -1) > (secondSize ?? -1)
+                }
+            }
+            return first.url.lastPathComponent.localizedStandardCompare(second.url.lastPathComponent) == .orderedAscending
+        }
+    }
+
+    private func sizeDescription(for file: InitializationFile) -> String {
+        if !file.isDirectory {
+            return ByteFormat.string(from: file.fileSize)
+        }
+        let path = file.url.standardizedFileURL.path
+        if let size = folderSizes[path] {
+            return ByteFormat.string(from: size)
+        }
+        if folderSizeErrors[path] != nil {
+            return "Unavailable"
+        }
+        return "Calculating…"
+    }
+
+    private func updateFolderSizes() {
+        folderSizeTask?.cancel()
+        guard showSize || sortMode == .size else { return }
+        let folders = files.filter(\.isDirectory)
+        folderSizeTask = Task {
+            for folder in folders {
+                guard !Task.isCancelled else { return }
+                let path = folder.url.standardizedFileURL.path
+                guard folderSizes[path] == nil else { continue }
+                do {
+                    let result = try await FolderSizeService().calculate(folder.url)
+                    folderSizes[path] = result.logicalBytes
+                    if result.unreadableEntries > 0 {
+                        folderSizeErrors[path] = "\(result.unreadableEntries) entries could not be read; size may be incomplete."
+                    }
+                } catch is CancellationError {
+                    return
+                } catch {
+                    folderSizeErrors[path] = error.localizedDescription
+                }
+            }
         }
     }
 
@@ -404,8 +577,50 @@ struct GitInitializationFlow: View {
                 loaded.append(InitializationRemote(name: name, url: url))
             }
             remotes = loaded
+            if let selectedPublishRemote, loaded.contains(where: { $0.name == selectedPublishRemote }) {
+                self.selectedPublishRemote = selectedPublishRemote
+            } else {
+                selectedPublishRemote = loaded.count == 1 ? loaded.first?.name : nil
+            }
         } catch {
             setMessage(error.localizedDescription, isError: true)
+        }
+    }
+
+    private func stageAllFiles() async {
+        guard !isWorking else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await git.stageAll(in: root)
+            setMessage("All non-ignored files are staged. Review the staged changes before committing.", isError: false)
+        } catch {
+            setMessage("Could not stage all files: \(error.localizedDescription)", isError: true)
+        }
+    }
+
+    private func makeFirstCommitAndPublish() async {
+        guard !isWorking, let selectedPublishRemote else { return }
+        isWorking = true
+        defer { isWorking = false }
+        do {
+            try await git.stageAll(in: root)
+            try await git.commit(firstCommitMessage, in: root)
+        } catch {
+            setMessage("Could not create the commit: \(error.localizedDescription)", isError: true)
+            return
+        }
+
+        do {
+            try await git.publishBranch(to: selectedPublishRemote, in: root)
+            firstCommitMessage = "Initial commit"
+            setMessage("Initial commit created and published to '\(selectedPublishRemote)'.", isError: false)
+            await loadRemotes()
+        } catch {
+            setMessage(
+                "The commit was created, but publishing to '\(selectedPublishRemote)' failed: \(error.localizedDescription)",
+                isError: true
+            )
         }
     }
 

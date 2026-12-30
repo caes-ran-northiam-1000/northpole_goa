@@ -240,7 +240,7 @@ struct GitHubRepositoryUpdatePayload: Encodable {
 }
 
 /// Authenticated access limited to the permissions granted by the existing Device Flow token.
-/// This service deliberately supports public repositories only; it never requests broader scopes.
+/// The workflow scope is requested only to permit publishing GitHub Actions workflow files.
 actor GitHubRepositoryService {
     private let session: URLSession
     private let credentialToken: @Sendable () throws -> String?

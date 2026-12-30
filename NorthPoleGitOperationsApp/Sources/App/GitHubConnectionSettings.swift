@@ -26,6 +26,10 @@ struct GitHubConnectionSettings: View {
                     )
                         .foregroundStyle(Color.textPrimary)
                     Spacer()
+                    Button("Reconnect with updated permissions", action: connect)
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                        .disabled(isConnecting)
                     Button("Disconnect", role: .destructive, action: disconnect)
                         .buttonStyle(.bordered)
                         .controlSize(.small)
@@ -43,7 +47,8 @@ struct GitHubConnectionSettings: View {
             }
 
             Text(
-                "Requests public_repo and read:user. The token is stored in this Mac's Keychain and powers HTTPS Git authentication. " +
+                "Requests public_repo, read:user, and workflow. The workflow scope is needed to publish repositories containing GitHub Actions workflow files. " +
+                "The token is stored in this Mac's Keychain and powers HTTPS Git authentication. " +
                 "My Repo uses it for public-repository browsing, creation and metadata updates. " +
                 "Private-repository access and repository deletion are not included. " +
                 "Device Flow must be enabled in the GitHub OAuth App settings. Disconnect removes the local token; " +
@@ -114,7 +119,7 @@ struct GitHubConnectionSettings: View {
                 let newConnection = try await service.authorize(authorization)
                 connection = newConnection
                 deviceAuthorization = nil
-                message = "GitHub connection is ready for public HTTPS remotes."
+                message = "GitHub connection updated with public_repo, read:user, and workflow permissions."
                 isMessageError = false
                 NotificationCenter.default.post(name: .rbwmGitHubConnectionChanged, object: nil)
             } catch is CancellationError {
