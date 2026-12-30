@@ -3,6 +3,7 @@ import SwiftUI
 
 private enum GitRepositorySort: String, CaseIterable, Identifiable {
     case recentlyPushed
+    case recentlyCreated
     case mostStars
     case mostForks
     case name
@@ -12,6 +13,7 @@ private enum GitRepositorySort: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .recentlyPushed: "Recently pushed"
+        case .recentlyCreated: "Recently created"
         case .mostStars: "Most stars"
         case .mostForks: "Most forks"
         case .name: "Name"
@@ -54,6 +56,8 @@ struct GitMyRepositoriesPanel: View {
         switch sort {
         case .recentlyPushed:
             return filtered.sorted { ($0.pushedAt ?? .distantPast) > ($1.pushedAt ?? .distantPast) }
+        case .recentlyCreated:
+            return filtered.sorted { ($0.createdAt ?? .distantPast) > ($1.createdAt ?? .distantPast) }
         case .mostStars:
             return filtered.sorted { $0.stargazersCount > $1.stargazersCount }
         case .mostForks:

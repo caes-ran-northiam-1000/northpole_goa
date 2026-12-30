@@ -228,6 +228,30 @@ struct GitService: Sendable {
         )
     }
 
+    func setRemoteURL(
+        named name: String,
+        url: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        let normalizedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedURL = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedName.isEmpty,
+              !normalizedName.hasPrefix("-"),
+              !normalizedName.contains(where: \.isNewline) else {
+            throw GitServiceError.invalidRemoteName
+        }
+        guard !normalizedURL.isEmpty,
+              !normalizedURL.contains(where: \.isNewline) else {
+            throw GitServiceError.invalidRemoteURL
+        }
+        try await runGit(
+            ["remote", "set-url", normalizedName, normalizedURL],
+            in: root,
+            overridePath: overridePath
+        )
+    }
+
     func removeRemote(
         named name: String,
         in root: URL,

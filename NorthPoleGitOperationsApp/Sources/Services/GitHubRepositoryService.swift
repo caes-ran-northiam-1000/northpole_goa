@@ -217,6 +217,10 @@ private struct GitHubCreateRepositoryPayload: Encodable {
     }
 }
 
+private struct GitHubRepositoryRenamePayload: Encodable {
+    let name: String
+}
+
 struct GitHubRepositoryUpdatePayload: Encodable {
     let description: String?
     let homepage: String?
@@ -339,6 +343,36 @@ actor GitHubRepositoryService {
         )
         let path = "/repos/\(repository.owner.login)/\(repository.name)"
         let data = try await request(method: "PATCH", path: path, body: try JSONEncoder().encode(payload))
+        do {
+            return try makeDecoder().decode(GitHubAccountRepository.self, from: data)
+        } catch {
+            throw GitHubRepositoryAPIError.invalidResponse
+        }
+    }
+
+    func renameRepository(owner: String, currentName: String, to newName: String) async throws -> GitHubAccountRepository {
+        let draft = GitHubRepositoryDraft(
+            name: newName,
+            summary: "",
+            homepage: "",
+            hasIssues: true,
+            hasWiki: true,
+            initializeWithReadme: false
+        )
+        guard draft.validationMessage == nil else {
+            throw GitHubRepositoryAPIError.validation(draft.validationMessage ?? "Enter a valid repository name.")
+        }
+        let pathSegmentCharacters = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))
+        guard let encodedOwner = owner.addingPercentEncoding(withAllowedCharacters: pathSegmentCharacters),
+              let encodedName = currentName.addingPercentEncoding(withAllowedCharacters: pathSegmentCharacters) else {
+            throw GitHubRepositoryAPIError.invalidResponse
+        }
+        let payload = GitHubRepositoryRenamePayload(name: draft.normalizedName)
+        let data = try await request(
+            method: "PATCH",
+            path: "/repos/\(encodedOwner)/\(encodedName)",
+            body: try JSONEncoder().encode(payload)
+        )
         do {
             return try makeDecoder().decode(GitHubAccountRepository.self, from: data)
         } catch {

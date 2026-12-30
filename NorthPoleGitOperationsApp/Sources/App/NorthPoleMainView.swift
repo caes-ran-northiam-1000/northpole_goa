@@ -1,6 +1,28 @@
 import AppKit
 import SwiftUI
 
+private struct FolderRenameTarget: Identifiable {
+    let id = UUID()
+    let url: URL
+}
+
+private enum FolderRenameError: LocalizedError {
+    case invalidName
+    case destinationExists
+    case sourceUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidName:
+            "Enter a valid folder name without a slash."
+        case .destinationExists:
+            "A file or folder with that name already exists here."
+        case .sourceUnavailable:
+            "The folder is no longer available."
+        }
+    }
+}
+
 @MainActor
 struct NorthPoleMainView: View {
     @AppStorage("northpole.repositories.v1") private var savedRepositoryPaths = "[]"
@@ -16,6 +38,7 @@ struct NorthPoleMainView: View {
     @State private var selectedRepositoryPath: String?
     @State private var selectedRepositoryPaths = Set<String>()
     @State private var pinnedRepositoryPaths = Set<String>()
+    @State private var folderRenameTarget: FolderRenameTarget?
     @State private var filterText = ""
     @State private var isDropTargeted = false
     @State private var isImporting = false
@@ -29,6 +52,14 @@ struct NorthPoleMainView: View {
             $0.lastPathComponent.localizedCaseInsensitiveContains(query)
                 || $0.path.localizedCaseInsensitiveContains(query)
         }
+    }
+
+    private var pinnedVisibleRepositories: [URL] {
+        visibleRepositories.filter { pinnedRepositoryPaths.contains($0.path) }
+    }
+
+    private var otherVisibleRepositories: [URL] {
+        visibleRepositories.filter { !pinnedRepositoryPaths.contains($0.path) }
     }
 
     private var selectedRepository: URL? {
@@ -62,14 +93,9 @@ struct NorthPoleMainView: View {
         .onReceive(NotificationCenter.default.publisher(for: .rbwmStorePinnedItemsChanged)) { _ in
             Task { await refreshPinnedRepositories() }
         }
-        .onChange(of: selectedRepositoryPaths) { _, newPaths in
-            if newPaths.count == 1, let path = newPaths.first {
-                selectedRepositoryPath = path
-            } else if newPaths.isEmpty {
-                if selectedRepositoryPath != nil,
-                   !repositories.contains(where: { $0.path == selectedRepositoryPath }) {
-                    selectedRepositoryPath = nil
-                }
+        .sheet(item: $folderRenameTarget) { target in
+            FolderRenameSheet(url: target.url) { newName in
+                try await renameRepositoryFolder(at: target.url, to: newName)
             }
         }
     }
@@ -187,13 +213,20 @@ struct NorthPoleMainView: View {
                 ContentUnavailableView.search(text: filterText)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                List(selection: $selectedRepositoryPaths) {
-                    ForEach(visibleRepositories, id: \.path) { repository in
-                        repositoryRow(repository, isNonGit: nonGitRepositoryPaths.contains(repository.path))
-                            .tag(repository.path)
-                            .contextMenu {
-                                repositoryActions(repository)
+                List {
+                    if !pinnedVisibleRepositories.isEmpty {
+                        Section("Pinned") {
+                            ForEach(pinnedVisibleRepositories, id: \.path) { repository in
+                                repositoryListRow(repository)
                             }
+                        }
+                    }
+                    if !otherVisibleRepositories.isEmpty {
+                        Section("Folders") {
+                            ForEach(otherVisibleRepositories, id: \.path) { repository in
+                                repositoryListRow(repository)
+                            }
+                        }
                     }
                 }
                 .listStyle(.sidebar)
@@ -411,28 +444,40 @@ struct NorthPoleMainView: View {
             .toggleStyle(.checkbox)
             .labelsHidden()
             .fixedSize()
-            Image(systemName: "folder.fill")
-                .foregroundStyle(Color.themeAccent)
-                .frame(width: 20)
-            if isNonGit {
-                Circle()
-                    .fill(Color.red)
-                    .frame(width: 8, height: 8)
-                    .help("Git is not initialized for this folder")
-                    .accessibilityLabel("Not a Git repository")
+            .accessibilityLabel("Select \(repository.lastPathComponent) for batch actions")
+            Button {
+                selectedRepositoryPath = repository.path
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder.fill")
+                        .foregroundStyle(Color.themeAccent)
+                        .frame(width: 20)
+                    if isNonGit {
+                        Circle()
+                            .fill(Color.red)
+                            .frame(width: 8, height: 8)
+                            .help("Git is not initialized for this folder")
+                            .accessibilityLabel("Not a Git repository")
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(repository.lastPathComponent)
+                            .rbwmFont(size: 12, weight: .semibold)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                        Text((repository.path as NSString).abbreviatingWithTildeInPath)
+                            .rbwmFont(size: 10)
+                            .foregroundStyle(Color.textSecondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 4)
+                }
+                .contentShape(Rectangle())
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(repository.lastPathComponent)
-                    .rbwmFont(size: 12, weight: .semibold)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text((repository.path as NSString).abbreviatingWithTildeInPath)
-                    .rbwmFont(size: 10)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-            }
-            Spacer(minLength: 4)
+            .buttonStyle(.plain)
+            .help("Activate \(repository.lastPathComponent)")
+            .accessibilityLabel("Activate \(repository.lastPathComponent)")
             Menu {
                 repositoryActions(repository)
             } label: {
@@ -451,6 +496,16 @@ struct NorthPoleMainView: View {
         .contentShape(Rectangle())
     }
 
+    private func repositoryListRow(_ repository: URL) -> some View {
+        repositoryRow(repository, isNonGit: nonGitRepositoryPaths.contains(repository.path))
+            .listRowBackground(
+                selectedRepositoryPath == repository.path ? Color.cardSelected : Color.clear
+            )
+            .contextMenu {
+                repositoryActions(repository)
+            }
+    }
+
     @ViewBuilder
     private func repositoryActions(_ repository: URL) -> some View {
         if nonGitRepositoryPaths.contains(repository.path) {
@@ -464,6 +519,9 @@ struct NorthPoleMainView: View {
         }
         Button("Open in Finder", systemImage: "folder") {
             NSWorkspace.shared.open(repository)
+        }
+        Button("Rename Folder…", systemImage: "pencil") {
+            folderRenameTarget = FolderRenameTarget(url: repository)
         }
         Button("Open in Terminal", systemImage: "terminal") {
             openRepositoryInTerminal(repository)
@@ -765,6 +823,75 @@ struct NorthPoleMainView: View {
         persistRepositories()
     }
 
+    private func renameRepositoryFolder(at source: URL, to proposedName: String) async throws {
+        let name = proposedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty,
+              name != ".",
+              name != "..",
+              !name.contains("/"),
+              !name.contains(where: \.isNewline) else {
+            throw FolderRenameError.invalidName
+        }
+        let oldRoot = source.standardizedFileURL
+        let newRoot = oldRoot.deletingLastPathComponent()
+            .appendingPathComponent(name, isDirectory: true)
+            .standardizedFileURL
+        guard oldRoot != newRoot else { return }
+
+        try await Task.detached(priority: .userInitiated) {
+            guard try oldRoot.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true else {
+                throw FolderRenameError.sourceUnavailable
+            }
+            guard !FileManager.default.fileExists(atPath: newRoot.path) else {
+                throw FolderRenameError.destinationExists
+            }
+            try FileManager.default.moveItem(at: oldRoot, to: newRoot)
+        }.value
+
+        let oldPath = oldRoot.path
+        let newPath = newRoot.path
+        repositories = repositories.map { repository in
+            let path = Self.renamedPath(repository.path, from: oldPath, to: newPath)
+            return path.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? repository
+        }
+        if let selectedRepositoryPath {
+            self.selectedRepositoryPath = Self.renamedPath(selectedRepositoryPath, from: oldPath, to: newPath)
+                ?? selectedRepositoryPath
+        }
+        selectedRepositoryPaths = Set(selectedRepositoryPaths.map {
+            Self.renamedPath($0, from: oldPath, to: newPath) ?? $0
+        })
+        nonGitRepositoryPaths = Set(nonGitRepositoryPaths.map {
+            Self.renamedPath($0, from: oldPath, to: newPath) ?? $0
+        })
+        pinnedRepositoryPaths = Set(pinnedRepositoryPaths.map {
+            Self.renamedPath($0, from: oldPath, to: newPath) ?? $0
+        })
+        for index in workspaces.indices {
+            workspaces[index].folderPaths = workspaces[index].folderPaths.map {
+                Self.renamedPath($0, from: oldPath, to: newPath) ?? $0
+            }
+            if let selectedPath = workspaces[index].selectedFolderPath {
+                workspaces[index].selectedFolderPath = Self.renamedPath(selectedPath, from: oldPath, to: newPath)
+                    ?? selectedPath
+            }
+        }
+
+        persistRepositories()
+
+        do {
+            try await PinnedStore.shared.updatePaths(renaming: oldRoot, to: newRoot)
+            await refreshPinnedRepositories()
+        } catch {
+            errorMessage = "Folder renamed, but pinned items could not be updated: \(error.localizedDescription)"
+        }
+    }
+
+    private static func renamedPath(_ path: String, from oldRoot: String, to newRoot: String) -> String? {
+        guard path == oldRoot || path.hasPrefix(oldRoot + "/") else { return nil }
+        return newRoot + String(path.dropFirst(oldRoot.count))
+    }
+
     private func pinRepositories(_ repositories: [URL], isPinned: Bool) {
         Task {
             do {
@@ -803,6 +930,98 @@ struct NorthPoleMainView: View {
         } catch {
             errorMessage = "The repository list could not be saved: \(error.localizedDescription)"
         }
+    }
+}
+
+private struct FolderRenameSheet: View {
+    let url: URL
+    let onRename: (String) async throws -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var name: String
+    @State private var isRenaming = false
+    @State private var errorMessage: String?
+
+    init(url: URL, onRename: @escaping (String) async throws -> Void) {
+        self.url = url
+        self.onRename = onRename
+        _name = State(initialValue: url.lastPathComponent)
+    }
+
+    private var normalizedName: String {
+        name.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var validationMessage: String? {
+        guard !normalizedName.isEmpty,
+              normalizedName != ".",
+              normalizedName != "..",
+              !normalizedName.contains("/"),
+              !normalizedName.contains(where: \.isNewline) else {
+            return "Enter a valid folder name without a slash."
+        }
+        return nil
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Rename Folder")
+                    .rbwmFont(size: 19, weight: .bold)
+                Text("This changes the folder’s name on this device and updates its saved NorthPole workspace paths.")
+                    .rbwmFont(size: 12)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            TextField("Folder name", text: $name)
+                .textFieldStyle(.roundedBorder)
+                .disabled(isRenaming)
+                .accessibilityIdentifier("northpole.renameFolder.name")
+            if let validationMessage {
+                Text(validationMessage)
+                    .rbwmFont(size: 11)
+                    .foregroundStyle(.orange)
+            }
+            if let errorMessage {
+                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                    .rbwmFont(size: 12)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+            }
+
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+                    .disabled(isRenaming)
+                Button {
+                    Task {
+                        isRenaming = true
+                        errorMessage = nil
+                        defer { isRenaming = false }
+                        do {
+                            try await onRename(normalizedName)
+                            dismiss()
+                        } catch {
+                            errorMessage = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    if isRenaming {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Label("Rename Folder", systemImage: "pencil")
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isRenaming || validationMessage != nil || normalizedName == url.lastPathComponent)
+                .accessibilityIdentifier("northpole.renameFolder.confirm")
+            }
+        }
+        .padding(22)
+        .frame(width: 440)
     }
 }
 

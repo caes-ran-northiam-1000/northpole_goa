@@ -52,6 +52,28 @@ actor PinnedStore {
         try await persist()
     }
 
+    func updatePaths(renaming oldRoot: URL, to newRoot: URL) async throws {
+        try await load()
+        let oldPath = oldRoot.standardizedFileURL.path
+        let newPath = newRoot.standardizedFileURL.path
+        var didUpdate = false
+
+        for index in refs.indices {
+            let currentPath = RecentsStore.resolve(refs[index])?.url.standardizedFileURL.path
+                ?? refs[index].lastKnownPath
+            guard currentPath == oldPath || currentPath.hasPrefix(oldPath + "/") else { continue }
+            let renamedPath = newPath + String(currentPath.dropFirst(oldPath.count))
+            let renamedURL = URL(fileURLWithPath: renamedPath)
+            guard FileManager.default.fileExists(atPath: renamedURL.path) else { continue }
+            refs[index] = try RecentsStore.makeRef(for: renamedURL)
+            didUpdate = true
+        }
+
+        if didUpdate {
+            try await persist()
+        }
+    }
+
     private func load() async throws {
         guard !hasLoaded else { return }
         let result = try await store.loadOrDefault([FileRef].self, from: Self.fileName, default: [])
