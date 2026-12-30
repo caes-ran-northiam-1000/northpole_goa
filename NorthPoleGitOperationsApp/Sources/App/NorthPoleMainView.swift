@@ -43,7 +43,7 @@ struct NorthPoleMainView: View {
     var body: some View {
         NavigationSplitView {
             repositorySidebar
-                .navigationSplitViewColumnWidth(min: 260, ideal: 310, max: 380)
+                .navigationSplitViewColumnWidth(min: 200, ideal: 280, max: 380)
         } detail: {
             repositoryDetail
         }
@@ -392,7 +392,7 @@ struct NorthPoleMainView: View {
                 )
             }
         }
-        .frame(minWidth: 700, maxWidth: .infinity, minHeight: 560, maxHeight: .infinity)
+        .frame(minWidth: 320, maxWidth: .infinity, minHeight: 420, maxHeight: .infinity)
         .background(Color.canvasBackground.ignoresSafeArea())
     }
 

@@ -11,7 +11,7 @@ struct NorthPoleGitOperationsApp: App {
         WindowGroup("NorthPole Git Operations App") {
             NorthPoleMainView()
                 .rbwmAppTypography()
-                .frame(minWidth: 1_080, minHeight: 700)
+                .frame(minWidth: 640, minHeight: 520)
         }
         .defaultSize(width: 1_360, height: 860)
 

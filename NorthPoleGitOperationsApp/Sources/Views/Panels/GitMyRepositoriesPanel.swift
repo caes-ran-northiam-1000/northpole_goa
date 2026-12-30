@@ -195,7 +195,7 @@ struct GitMyRepositoriesPanel: View {
     }
 
     private var insights: some View {
-        LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 9) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 9)], spacing: 9) {
             GitRepositoryMetric(title: "Public repos", value: repositories.count.formatted(), symbol: "folder.badge.gearshape")
             GitRepositoryMetric(title: "Stars", value: starTotal.formatted(), symbol: "star")
             GitRepositoryMetric(title: "Forks", value: forkTotal.formatted(), symbol: "tuningfork")
@@ -204,7 +204,7 @@ struct GitMyRepositoriesPanel: View {
     }
 
     private var repositoryToolbar: some View {
-        HStack(spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 175), spacing: 10)], alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
                 TextField("Search repositories, languages or topics", text: $searchText)
@@ -220,14 +220,13 @@ struct GitMyRepositoriesPanel: View {
                     Text(mode.title).tag(mode)
                 }
             }
-            .labelsHidden()
-            .frame(width: 155)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var repositoryGrid: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: 11)], spacing: 11) {
                 ForEach(visibleRepositories) { repository in
                     repositoryCard(repository)
                 }

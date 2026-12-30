@@ -282,7 +282,11 @@ struct GitPanel: View {
                                     || !status.entries.contains(where: { $0.index != nil })
                                     || isBusy
                             )
-                            HStack {
+                            LazyVGrid(
+                                columns: [GridItem(.adaptive(minimum: 112), alignment: .leading)],
+                                alignment: .leading,
+                                spacing: 8
+                            ) {
                                 Button("Pull --ff-only") {
                                     Task {
                                         _ = await perform {
@@ -294,6 +298,7 @@ struct GitPanel: View {
                                     }
                                 }
                                 .disabled(status.upstream == nil || isBusy)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 Button("Push") {
                                     Task {
                                         _ = await perform {
@@ -305,6 +310,7 @@ struct GitPanel: View {
                                     }
                                 }
                                 .disabled(status.upstream == nil || status.ahead == 0 || isBusy)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                                 if status.upstream == nil, !remotes.isEmpty {
                                     Menu("Publish Branch") {
                                         ForEach(remotes, id: \.self) { remote in
@@ -326,6 +332,7 @@ struct GitPanel: View {
                                         }
                                     }
                                     .accessibilityIdentifier("git.publishBranch")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                 }
                             }
                         }
@@ -364,7 +371,7 @@ struct GitPanel: View {
             }
         }
         .padding(isStandalone ? 22 : 12)
-        .frame(minWidth: isStandalone ? 900 : nil, minHeight: isStandalone ? 680 : nil)
+        .frame(minWidth: isStandalone ? 320 : nil, minHeight: isStandalone ? 480 : nil)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isStandalone ? Color.canvasBackground : Color.sidePanelBackground)
         .rbwmAnimate(selectedDiffRequest?.id ?? "", using: RBWMMotion.disclosure)
