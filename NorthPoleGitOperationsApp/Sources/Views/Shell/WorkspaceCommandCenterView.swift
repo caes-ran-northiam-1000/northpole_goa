@@ -1,5 +1,25 @@
 import SwiftUI
 
+private enum ChangeInboxFilter: String, CaseIterable, Identifiable {
+    case all
+    case conflicts
+    case changes
+    case sync
+    case stale
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .conflicts: "Conflicts"
+        case .changes: "Changes"
+        case .sync: "Branch sync"
+        case .stale: "Stale"
+        }
+    }
+}
+
 private struct CommandCenterRepository: Identifiable {
     let root: URL
     let status: GitStatus
@@ -28,6 +48,8 @@ struct WorkspaceCommandCenterView: View {
     @State private var workflowTask: Task<Void, Never>?
     @State private var pendingCustomWorkflow: QuickAction?
     @State private var isFetchConfirmationPresented = false
+    @State private var isWorkflowLibraryPresented = false
+    @State private var inboxFilter: ChangeInboxFilter = .all
     @AppStorage("rbwm.quickActionsJSON") private var quickActionsJSON = "[]"
 
     private let git = GitService()
@@ -49,10 +71,23 @@ struct WorkspaceCommandCenterView: View {
         snapshots.filter(\.isActionable).sorted {
             if ($0.conflictCount > 0) != ($1.conflictCount > 0) { return $0.conflictCount > 0 }
             if $0.status.snapshotIsStale != $1.status.snapshotIsStale { return $0.status.snapshotIsStale }
+            let lhsDiverged = $0.status.ahead > 0 || $0.status.behind > 0
+            let rhsDiverged = $1.status.ahead > 0 || $1.status.behind > 0
+            if lhsDiverged != rhsDiverged { return lhsDiverged }
             return $0.changedCount > $1.changedCount
         }
     }
-
+    private var filteredAttention: [CommandCenterRepository] {
+        attention.filter { item in
+            switch inboxFilter {
+            case .all: true
+            case .conflicts: item.conflictCount > 0
+            case .changes: item.changedCount > 0 && item.conflictCount == 0
+            case .sync: item.status.ahead > 0 || item.status.behind > 0
+            case .stale: item.status.snapshotIsStale
+            }
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack(alignment: .firstTextBaseline) {
@@ -98,6 +133,13 @@ struct WorkspaceCommandCenterView: View {
                         .buttonStyle(.borderless)
                         .help("Stop before the next repository begins; the current command may finish first.")
                 }
+                Button {
+                    isWorkflowLibraryPresented = true
+                } label: {
+                    Label("Workflow library", systemImage: "books.vertical")
+                }
+                .buttonStyle(.borderless)
+                .font(.caption.weight(.semibold))
                 Button("Open insights", action: onOpenInsights).buttonStyle(.borderless)
                     .font(.caption.weight(.semibold))
             }
@@ -128,34 +170,56 @@ struct WorkspaceCommandCenterView: View {
                 metric("Branch sync", divergedCount, "arrow.triangle.branch", divergedCount > 0 ? Color.orange : Color.secondary)
                 metric("Stale snapshots", staleCount, "clock.badge.exclamationmark", staleCount > 0 ? Color.orange : Color.secondary)
             }
-            if attention.isEmpty {
-                Label(repositories.isEmpty ? "Add a repository to begin." : "No repositories need attention.", systemImage: "checkmark.circle")
-                    .font(.callout).foregroundStyle(Color.textSecondary).padding(.vertical, 3)
-            } else {
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Needs attention").font(.subheadline.weight(.semibold))
-                    ForEach(Array(attention.prefix(6))) { item in
-                        Button { onOpenRepository(item.root) } label: {
-                            HStack(spacing: 9) {
-                                Image(systemName: item.conflictCount > 0 ? "exclamationmark.triangle.fill" : "arrow.triangle.branch")
-                                    .foregroundStyle(item.conflictCount > 0 ? Color.red : Color.themeAccent)
-                                    .frame(width: 18)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.root.lastPathComponent).font(.callout.weight(.medium))
-                                        .foregroundStyle(Color.textPrimary).lineLimit(1)
-                                    Text(detail(for: item)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 6)
-                                if item.status.snapshotIsStale {
-                                    Text("Stale").font(.caption2.weight(.semibold)).foregroundStyle(Color.orange)
-                                }
-                                Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Color.textSecondary)
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 8)
-                            .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Change inbox").font(.subheadline.weight(.semibold))
+                        Text("\(attention.count) repositories need attention")
+                            .font(.caption2).foregroundStyle(Color.textSecondary)
+                    }
+                    Spacer()
+                    Picker("Filter change inbox", selection: $inboxFilter) {
+                        ForEach(ChangeInboxFilter.allCases) { filter in
+                            Text(filter.title).tag(filter)
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Open \(item.root.lastPathComponent), \(detail(for: item))")
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .accessibilityLabel("Filter change inbox")
+                }
+                if attention.isEmpty {
+                    Label(repositories.isEmpty ? "Add a repository to begin." : "No repositories need attention.", systemImage: "checkmark.circle")
+                        .font(.callout).foregroundStyle(Color.textSecondary).padding(.vertical, 3)
+                } else if filteredAttention.isEmpty {
+                    Label("No repositories match this inbox filter.", systemImage: "line.3.horizontal.decrease.circle")
+                        .font(.callout).foregroundStyle(Color.textSecondary).padding(.vertical, 3)
+                } else {
+                    LazyVStack(spacing: 7) {
+                        ForEach(filteredAttention) { item in
+                            Button { onOpenRepository(item.root) } label: {
+                                HStack(spacing: 9) {
+                                    Image(systemName: item.conflictCount > 0 ? "exclamationmark.triangle.fill" : item.status.snapshotIsStale ? "clock.badge.exclamationmark" : "arrow.triangle.branch")
+                                        .foregroundStyle(item.conflictCount > 0 ? Color.red : item.status.snapshotIsStale ? Color.orange : Color.themeAccent)
+                                        .frame(width: 18)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(item.root.lastPathComponent).font(.callout.weight(.medium))
+                                            .foregroundStyle(Color.textPrimary).lineLimit(1)
+                                        Text(detail(for: item)).font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+                                        Text("Updated \(item.status.snapshotUpdatedAt, style: .relative) ago")
+                                            .font(.caption2).foregroundStyle(Color.textSecondary)
+                                    }
+                                    Spacer(minLength: 6)
+                                    if item.status.snapshotIsStale {
+                                        Text("Stale").font(.caption2.weight(.semibold)).foregroundStyle(Color.orange)
+                                    }
+                                    Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Color.textSecondary)
+                                }
+                                .padding(.horizontal, 10).padding(.vertical, 8)
+                                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Open \(item.root.lastPathComponent), \(detail(for: item))")
+                        }
                     }
                 }
             }
@@ -167,6 +231,9 @@ struct WorkspaceCommandCenterView: View {
                 .strokeBorder(Color.outline.opacity(0.75)).allowsHitTesting(false)
         }
         .accessibilityIdentifier("northpole.workspace.commandCenter")
+        .sheet(isPresented: $isWorkflowLibraryPresented) {
+            WorkflowLibraryView(repositories: repositories, statuses: statuses, onRefresh: onRefresh)
+        }
         .confirmationDialog(
             "Fetch all workspace repositories?",
             isPresented: $isFetchConfirmationPresented,

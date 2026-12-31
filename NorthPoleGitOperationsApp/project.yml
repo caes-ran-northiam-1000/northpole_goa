@@ -59,14 +59,31 @@ targets:
         ENABLE_APP_SANDBOX: NO
         ENABLE_HARDENED_RUNTIME: NO
         PRODUCT_MODULE_NAME: NorthPoleGitOperationsApp
+        ENABLE_TESTABILITY: YES
     preBuildScripts:
       - name: SwiftLint
         basedOnDependencyAnalysis: false
         script: |
           echo "SwiftLint disabled for now"
 
+  NorthPoleGitOperationsAppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests
+    dependencies:
+      - target: NorthPoleGitOperationsApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.npolegoa.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+
 schemes:
   NorthPoleGitOperationsApp:
     build:
       targets:
         NorthPoleGitOperationsApp: [run, profile, analyze, archive]
+    test:
+      targets:
+        - NorthPoleGitOperationsAppTests
