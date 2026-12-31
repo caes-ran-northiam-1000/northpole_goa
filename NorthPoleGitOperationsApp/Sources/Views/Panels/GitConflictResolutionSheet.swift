@@ -37,7 +37,7 @@ struct GitConflictResolutionSheet: View {
                     .foregroundStyle(Color.textSecondary)
                     .textSelection(.enabled)
                     .lineLimit(2)
-                Text("Compare the common ancestor, current branch and incoming branch. Choosing a side replaces the working file and stages that resolution.")
+                Text("Compare Git's common-ancestor, ours and theirs stages. Choosing a side replaces the working file and stages that resolution.")
                     .font(.callout)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -50,8 +50,8 @@ struct GitConflictResolutionSheet: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         contentCard("Common ancestor · stage 1", content: baseContent)
-                        contentCard("Current branch · stage 2", content: oursContent)
-                        contentCard("Incoming branch · stage 3", content: theirsContent)
+                        contentCard("Ours · stage 2", content: oursContent)
+                        contentCard("Theirs · stage 3", content: theirsContent)
                         contentCard("Working file with conflict markers", content: workingContent)
                     }
                 }
@@ -70,7 +70,7 @@ struct GitConflictResolutionSheet: View {
                 }
                 .buttonStyle(.borderless)
                 Spacer()
-                Button("Abort merge…", role: .destructive) {
+                Button("Abort operation…", role: .destructive) {
                     showingAbortConfirmation = true
                 }
                 .buttonStyle(.borderless)
@@ -127,13 +127,13 @@ struct GitConflictResolutionSheet: View {
         } message: {
             Text("Git will consider this file resolved even though marker lines remain. Use this only when those markers are intentional text.")
         }
-        .confirmationDialog("Abort the current merge?", isPresented: $showingAbortConfirmation) {
+        .confirmationDialog("Abort the current Git operation?", isPresented: $showingAbortConfirmation) {
             Button("Abort merge", role: .destructive) {
-                Task { await abortMerge() }
+                Task { await abortOperation() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Git will restore the pre-merge branch state where possible. Working-tree changes made after the merge began may prevent the abort.")
+            Text("Git will abort the active merge, rebase, cherry-pick or revert sequence. Uncommitted changes may prevent the operation from being aborted.")
         }
         .interactiveDismissDisabled(working)
     }
@@ -206,13 +206,13 @@ struct GitConflictResolutionSheet: View {
         }
     }
 
-    private func abortMerge() async {
+    private func abortOperation() async {
         guard !working else { return }
         working = true
         errorMessage = nil
         defer { working = false }
         do {
-            try await service.abortMerge(in: root, overridePath: gitOverridePath)
+            try await service.abortConflictedOperation(in: root, overridePath: gitOverridePath)
             await onResolved()
             dismiss()
         } catch {
