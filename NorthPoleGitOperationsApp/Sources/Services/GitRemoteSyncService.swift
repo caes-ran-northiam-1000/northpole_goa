@@ -73,6 +73,26 @@ extension GitService {
         )
     }
 
+    /// Pushes a branch and lets Git configure its upstream in the same operation.
+    /// This works for a newly created remote branch before a remote-tracking ref exists locally.
+    func pushBranchAndSetUpstream(
+        _ sourceBranch: String,
+        to remote: String,
+        as destinationBranch: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        try Self.validateSyncRemoteName(remote)
+        try await validateBranchName(sourceBranch, in: root, overridePath: overridePath)
+        try await validateBranchName(destinationBranch, in: root, overridePath: overridePath)
+        try await runGit(
+            ["push", "--set-upstream", remote, "\(sourceBranch):refs/heads/\(destinationBranch)"],
+            in: root,
+            overridePath: overridePath,
+            authenticateWithGitHub: true
+        )
+    }
+
     func previewPush(
         _ sourceBranch: String,
         to remote: String,

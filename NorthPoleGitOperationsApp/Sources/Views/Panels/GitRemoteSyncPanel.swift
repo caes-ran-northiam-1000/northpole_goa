@@ -564,34 +564,27 @@ struct GitRemoteSyncPanel: View {
         errorMessage = nil
         statusMessage = nil
         do {
-            try await service.pushBranch(
-                plan.sourceBranch,
-                to: plan.remote,
-                as: plan.destinationBranch,
-                in: status.root,
-                overridePath: gitOverridePath
-            )
+            if plan.configureUpstream {
+                try await service.pushBranchAndSetUpstream(
+                    plan.sourceBranch,
+                    to: plan.remote,
+                    as: plan.destinationBranch,
+                    in: status.root,
+                    overridePath: gitOverridePath
+                )
+            } else {
+                try await service.pushBranch(
+                    plan.sourceBranch,
+                    to: plan.remote,
+                    as: plan.destinationBranch,
+                    in: status.root,
+                    overridePath: gitOverridePath
+                )
+            }
         } catch {
             isPushing = false
             errorMessage = error.localizedDescription
             return
-        }
-
-        if plan.configureUpstream {
-            do {
-                try await service.setUpstream(
-                    for: plan.sourceBranch,
-                    to: "\(plan.remote)/\(plan.destinationBranch)",
-                    in: status.root,
-                    overridePath: gitOverridePath
-                )
-            } catch {
-                isPushing = false
-                pushPreview = nil
-                await onRefresh()
-                statusMessage = "The push succeeded, but the upstream could not be configured: \(error.localizedDescription)"
-                return
-            }
         }
 
         isPushing = false
