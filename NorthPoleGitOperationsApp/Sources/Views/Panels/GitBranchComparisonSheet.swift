@@ -14,7 +14,8 @@ struct GitBranchComparisonSheet: View {
     @State private var loading = true
     @State private var loadingDiff = false
     @State private var errorMessage: String?
-    @State private var requestID = UUID()
+    @State private var comparisonGeneration = UUID()
+    @State private var diffGeneration = UUID()
     private let service = GitService()
 
     var body: some View {
@@ -133,39 +134,39 @@ struct GitBranchComparisonSheet: View {
 
     private func loadComparison() async {
         let generation = UUID()
-        requestID = generation
+        comparisonGeneration = generation
         loading = true
         details = nil
         selectedFile = nil
         selectedDiff = nil
         errorMessage = nil
-        defer { if requestID == generation { loading = false } }
+        defer { if comparisonGeneration == generation { loading = false } }
         do {
             let result = try await service.compareBranchDetails(base, to: compare, in: root, overridePath: gitOverridePath)
-            guard requestID == generation, !Task.isCancelled else { return }
+            guard comparisonGeneration == generation, !Task.isCancelled else { return }
             details = result
             selectedFile = result.changedFiles.first
         } catch {
-            guard requestID == generation else { return }
+            guard comparisonGeneration == generation else { return }
             errorMessage = error.localizedDescription
         }
     }
 
     private func loadDiff(for path: String) async {
         let generation = UUID()
-        requestID = generation
+        diffGeneration = generation
         loadingDiff = true
         selectedDiff = nil
         errorMessage = nil
-        defer { if requestID == generation { loadingDiff = false } }
+        defer { if diffGeneration == generation { loadingDiff = false } }
         do {
             let result = try await service.branchComparisonDiff(
                 base: base, compare: compare, filePath: path, in: root, overridePath: gitOverridePath
             )
-            guard requestID == generation, !Task.isCancelled else { return }
+            guard diffGeneration == generation, !Task.isCancelled else { return }
             selectedDiff = result
         } catch {
-            guard requestID == generation else { return }
+            guard diffGeneration == generation else { return }
             errorMessage = error.localizedDescription
         }
     }
