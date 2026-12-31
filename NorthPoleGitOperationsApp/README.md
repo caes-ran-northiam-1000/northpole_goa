@@ -35,7 +35,7 @@ Partial staging is limited to text diffs that can be represented as unified hunk
 - Device Flow requests `repo read:user workflow`. The `repo` scope is a broad grant: it enables HTTPS Git authentication for repositories the connected account can access, including private repositories, but does not itself grant repository access to the account.
 - A saved credential records granted scopes in this Mac's Keychain. Credentials created before scope tracking are treated as needing a permission refresh; reconnect in Settings → Git & GitHub and explicitly approve the updated grant.
 - My Repo's API browsing, creation, and supported metadata operations remain limited to public repositories. The broader OAuth grant is used for Git HTTPS transport, not to silently expand My Repo's API feature set.
-- The Remote Sync workspace lists remote branch heads, previews fetches, and requires a successful push dry run plus explicit confirmation before a real push. Fetch updates remote-tracking references; push sends committed branch history, not uncommitted working-tree changes. SSH remotes continue to use the local SSH configuration.
+- The Remote Sync workspace lists remote branch heads, previews fetches, and requires a successful push dry run plus explicit confirmation before a real push. A push preview records the exact local commit and current destination commit (or the fact that the destination is a new branch), then rechecks both immediately before publishing; changed refs require a fresh review. Fetch updates remote-tracking references; push sends committed branch history, not uncommitted working-tree changes. SSH remotes continue to use the local SSH configuration.
 
 ## Build
 

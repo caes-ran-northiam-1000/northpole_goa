@@ -373,7 +373,9 @@ struct GitRemoteSyncPanel: View {
     }
 
     private func pushPreviewCard(_ preview: GitRemotePushPreview) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let localRevision = String(preview.sourceObjectID.prefix(8))
+        let remoteRevision = preview.destinationObjectID.map { String($0.prefix(8)) } ?? "new branch"
+        return VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Label("Push review", systemImage: "arrow.up.circle.fill")
                     .rbwmFont(size: 13, weight: .semibold)
@@ -388,6 +390,12 @@ struct GitRemoteSyncPanel: View {
             Text("\(preview.sourceBranch) → \(preview.remote)/\(preview.destinationBranch)")
                 .font(.system(size: 11, weight: .medium, design: .monospaced))
                 .textSelection(.enabled)
+            Text("Local \(localRevision) · Remote \(remoteRevision)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(Color.textSecondary)
+            Text("The preview is bound to these commit IDs and is rechecked immediately before pushing.")
+                .rbwmFont(size: 10)
+                .foregroundStyle(Color.textSecondary)
             Text(preview.summary)
                 .rbwmFont(size: 11)
                 .foregroundStyle(Color.textSecondary)
