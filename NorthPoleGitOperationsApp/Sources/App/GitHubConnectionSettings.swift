@@ -47,10 +47,10 @@ struct GitHubConnectionSettings: View {
             }
 
             Text(
-                "Requests public_repo, read:user, and workflow. The workflow scope is needed to publish repositories containing GitHub Actions workflow files. " +
+                "Requests repo, read:user, and workflow. The repo scope enables HTTPS Git access to repositories your account can access, including private repositories, and grants broad access to those repositories. " +
+                "The workflow scope is needed to publish repositories containing GitHub Actions workflow files. " +
                 "The token is stored in this Mac's Keychain and powers HTTPS Git authentication. " +
-                "My Repo uses it for public-repository browsing, creation and metadata updates. " +
-                "Private-repository access and repository deletion are not included. " +
+                "My Repo remains limited to public-repository browsing, creation and metadata updates. Repository deletion is not included. " +
                 "Device Flow must be enabled in the GitHub OAuth App settings. Disconnect removes the local token; " +
                 "revoke the OAuth grant in GitHub settings to invalidate it."
             )
@@ -119,7 +119,7 @@ struct GitHubConnectionSettings: View {
                 let newConnection = try await service.authorize(authorization)
                 connection = newConnection
                 deviceAuthorization = nil
-                message = "GitHub connection updated with public_repo, read:user, and workflow permissions."
+                message = "GitHub connection updated with repo, read:user, and workflow permissions."
                 isMessageError = false
                 NotificationCenter.default.post(name: .rbwmGitHubConnectionChanged, object: nil)
             } catch is CancellationError {

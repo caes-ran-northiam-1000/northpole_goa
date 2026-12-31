@@ -316,7 +316,7 @@ struct SettingsView: View {
                     .rbwmFont(size: 10)
                     .foregroundStyle(Color.textSecondary)
             }
-            SettingsCard("GitHub account", subtitle: "Use your existing Device Flow connection for public GitHub repositories and HTTPS remotes.", symbol: "person.crop.circle") {
+            SettingsCard("GitHub account", subtitle: "Use your Device Flow connection for HTTPS Git access, including private repositories.", symbol: "person.crop.circle") {
                 GitHubConnectionSettings()
             }
             SettingsCard("Local Git configuration", subtitle: "Control the Git executable and the display name used for local comments.", symbol: "gearshape.2") {
@@ -643,7 +643,7 @@ private extension SettingsView {
                 productInfoRow(
                     "GitHub",
                     detail: "Optional Device Flow connects GitHub for HTTPS authentication and My Repo’s "
-                        + "public-repository listing and supported metadata actions. Private-repository access is not requested."
+                        + "public-repository listing and supported metadata actions. HTTPS Git access includes private repositories available to the connected account."
                 )
                 Divider().overlay(Color.primary.opacity(0.05))
                 productInfoRow(
