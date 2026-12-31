@@ -135,7 +135,7 @@ enum GitConflictSide: String, CaseIterable, Identifiable, Sendable {
     case theirs
 
     var id: Self { self }
-    var title: String { self == .ours ? "Current branch" : "Incoming branch" }
+    var title: String { self == .ours ? "Ours · stage 2" : "Theirs · stage 3" }
 }
 
 /// Counts shown on a folder card, e.g. "✓ 2 modified" (design part 3).
