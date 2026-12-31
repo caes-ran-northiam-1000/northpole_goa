@@ -277,7 +277,7 @@ struct GitService: Sendable {
             overridePath: overridePath
         )
         let files = filesOutput
-            .split(separator: "\\0", omittingEmptySubsequences: true)
+            .split(separator: "\0", omittingEmptySubsequences: true)
             .map(String.init)
         let summary = try await runGitOutput(
             ["diff", "--shortstat", range, "--"],
@@ -311,7 +311,7 @@ struct GitService: Sendable {
         overridePath: String? = nil
     ) async throws -> String {
         try await runGitOutput(
-            ["diff", "--no-color", "--no-ext-diff", "--", "\(base.fullName)...\(compare.fullName)", filePath],
+            ["diff", "--no-color", "--no-ext-diff", "\(base.fullName)...\(compare.fullName)", "--", filePath],
             in: root,
             overridePath: overridePath
         )
