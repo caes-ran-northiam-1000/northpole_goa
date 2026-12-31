@@ -20,6 +20,16 @@ Repository operations continue to use each repository's existing Git configurati
 
 The repository detail workspace includes changes and staging, commit workflows, branches, history, highlighted diffs, remote operations, worktree tools, and GitHub integration. Git actions operate on the selected repository; workspace-level refresh does not push or pull.
 
+## Change composition and review
+
+- Selectively stage or unstage individual unified-diff hunks. The selected patch is checked against the current index before it is applied; the working file is not rewritten by partial staging.
+- Compose commits from the staged file set with a conventional commit type, a concise subject and an optional body. The composer makes the staged-only commit boundary visible.
+- Compare two local branches with ahead/behind counts, a changed-file list, the commits unique to the comparison branch and an on-demand file diff.
+- Review merge conflict stages (common ancestor, current side, incoming side and working file). Accepting either side is an explicit replace-and-stage action; manual resolutions can be opened in an editor and staged separately. Staging with unresolved conflict markers requires an additional confirmation.
+- Existing ordinary Stage/Unstage shortcuts are disabled for conflicted entries so conflicts flow through the dedicated resolver.
+
+Partial staging is limited to text diffs that can be represented as unified hunks. Binary changes and oversized diffs remain available through the normal file-level operations.
+
 ## Build
 
 From this directory:
