@@ -83,9 +83,13 @@ struct GitRemoteSyncPanel: View {
 
     private var previewMatchesCurrentSelection: Bool {
         guard let pushPreview else { return false }
-        return pushPreview.remote == selectedRemote
-            && pushPreview.sourceBranch == sourceBranch
-            && pushPreview.destinationBranch == destinationBranch
+        guard pushPreview.remote == selectedRemote,
+              pushPreview.sourceBranch == sourceBranch,
+              pushPreview.destinationBranch == destinationBranch,
+              let localBranch = localBranches.first(where: { $0.name == sourceBranch }) else {
+            return false
+        }
+        return pushPreview.sourceObjectID.hasPrefix(localBranch.objectID)
     }
 
     private var canPreviewPush: Bool {
@@ -141,7 +145,7 @@ struct GitRemoteSyncPanel: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task(id: "\(status.root.standardizedFileURL.path)|\(localBranches.map(\.id).joined(separator: "|"))|\(remotes.joined(separator: "|"))") {
+        .task(id: "\(status.root.standardizedFileURL.path)|\(status.branch ?? "")|\(localBranches.map { "\($0.id):\($0.objectID)" }.joined(separator: "|"))|\(remotes.joined(separator: "|"))") {
             if !remotes.contains(selectedRemote) {
                 selectedRemote = remotes.first ?? ""
             }
@@ -153,6 +157,12 @@ struct GitRemoteSyncPanel: View {
             }
             if destinationBranch.isEmpty {
                 destinationBranch = sourceBranch
+            }
+            if let pushPreview,
+               let branch = localBranches.first(where: { $0.name == pushPreview.sourceBranch }),
+               !pushPreview.sourceObjectID.hasPrefix(branch.objectID) {
+                self.pushPreview = nil
+                statusMessage = "The selected local branch changed. Preview the push again."
             }
         }
         .task(id: selectedRemote) {
@@ -564,6 +574,20 @@ struct GitRemoteSyncPanel: View {
         errorMessage = nil
         statusMessage = nil
         do {
+            let refreshedPreview = try await service.previewPush(
+                plan.sourceBranch,
+                to: plan.remote,
+                as: plan.destinationBranch,
+                in: status.root,
+                overridePath: gitOverridePath
+            )
+            guard refreshedPreview == preview else {
+                isPushing = false
+                pushPreview = refreshedPreview
+                errorMessage = "The local or remote branch changed after the preview. Review the refreshed dry run and confirm again."
+                return
+            }
+
             if plan.configureUpstream {
                 try await service.pushBranchAndSetUpstream(
                     plan.sourceBranch,

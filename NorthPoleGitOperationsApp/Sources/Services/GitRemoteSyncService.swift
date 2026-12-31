@@ -12,6 +12,8 @@ struct GitRemotePushPreview: Equatable, Sendable {
     let remote: String
     let sourceBranch: String
     let destinationBranch: String
+    let sourceObjectID: String
+    let destinationObjectID: String?
     let output: String
 
     var summary: String {
@@ -93,6 +95,23 @@ extension GitService {
         )
     }
 
+    func remoteBranchObjectID(
+        named remote: String,
+        branch: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws -> String? {
+        try Self.validateSyncRemoteName(remote)
+        try await validateBranchName(branch, in: root, overridePath: overridePath)
+        let output = try await runGitOutput(
+            ["ls-remote", "--heads", remote, "refs/heads/\(branch)"],
+            in: root,
+            overridePath: overridePath,
+            authenticateWithGitHub: true
+        )
+        return output.split(whereSeparator: \.isWhitespace).first.map(String.init)
+    }
+
     func previewPush(
         _ sourceBranch: String,
         to remote: String,
@@ -103,8 +122,14 @@ extension GitService {
         try Self.validateSyncRemoteName(remote)
         try await validateBranchName(sourceBranch, in: root, overridePath: overridePath)
         try await validateBranchName(destinationBranch, in: root, overridePath: overridePath)
-        _ = try await runGitOutput(
+        let sourceObjectID = try await runGitOutput(
             ["rev-parse", "--verify", "--quiet", "\(sourceBranch)^{commit}"],
+            in: root,
+            overridePath: overridePath
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        let destinationObjectID = try await remoteBranchObjectID(
+            named: remote,
+            branch: destinationBranch,
             in: root,
             overridePath: overridePath
         )
@@ -122,6 +147,8 @@ extension GitService {
             remote: remote,
             sourceBranch: sourceBranch,
             destinationBranch: destinationBranch,
+            sourceObjectID: sourceObjectID,
+            destinationObjectID: destinationObjectID,
             output: output
         )
     }
