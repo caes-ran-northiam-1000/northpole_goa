@@ -120,6 +120,24 @@ struct GitBranchComparison: Identifiable, Hashable, Sendable {
     var id: String { branchName }
 }
 
+struct GitBranchComparisonDetails: Sendable {
+    let baseName: String
+    let compareName: String
+    let baseOnlyCommitCount: Int
+    let compareOnlyCommitCount: Int
+    let changedFiles: [String]
+    let compareCommits: [GitCommit]
+    let summary: String
+}
+
+enum GitConflictSide: String, CaseIterable, Identifiable, Sendable {
+    case ours
+    case theirs
+
+    var id: Self { self }
+    var title: String { self == .ours ? "Current branch" : "Incoming branch" }
+}
+
 /// Counts shown on a folder card, e.g. "✓ 2 modified" (design part 3).
 /// Priority: conflicted > modified > deleted > new > staged > unpushed.
 struct GitFolderSummary: Equatable, Sendable {
