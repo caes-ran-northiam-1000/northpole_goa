@@ -50,6 +50,8 @@ struct NorthPoleMainView: View {
     @State private var filterText = ""
     @State private var isDropTargeted = false
     @State private var isImporting = false
+    @State private var isRefreshingRepositories = false
+    @State private var isDiscoveryPresented = false
     @State private var errorMessage: String?
     @Environment(\.openWindow) private var openWindow
     @State private var activePage = "home"
@@ -165,10 +167,10 @@ struct NorthPoleMainView: View {
             guard let root = notification.object as? URL else { return }
             Task { await refreshRepositoryKind(at: root) }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .rbwmGitStatusChanged)) { _ in
-            if let selectedRepository {
-                Task { await refreshRepositoryKind(at: selectedRepository) }
-            }
+        .onReceive(NotificationCenter.default.publisher(for: .rbwmGitStatusChanged)) { notification in
+            let changedRoot = notification.object as? URL
+            let target = changedRoot ?? selectedRepository
+            if let target { Task { await refreshRepositoryKind(at: target) } }
         }
         .onReceive(NotificationCenter.default.publisher(for: .rbwmStorePinnedItemsChanged)) { _ in
             Task { await refreshPinnedRepositories() }
@@ -176,6 +178,11 @@ struct NorthPoleMainView: View {
         .sheet(item: $folderRenameTarget) { target in
             FolderRenameSheet(url: target.url) { newName in
                 try await renameRepositoryFolder(at: target.url, to: newName)
+            }
+        }
+        .sheet(isPresented: $isDiscoveryPresented) {
+            RepositoryDiscoverySheet(existingRepositoryPaths: Set(repositories.map { $0.standardizedFileURL.path })) { discovered in
+                addRepositories(discovered)
             }
         }
     }
@@ -498,6 +505,15 @@ struct NorthPoleMainView: View {
                             Label("Add folders", systemImage: "folder.badge.plus")
                         }
                         .buttonStyle(NorthPoleActionStyle(prominent: true))
+                        Button { isDiscoveryPresented = true } label: {
+                            Label("Discover", systemImage: "folder.badge.questionmark")
+                        }
+                        .buttonStyle(NorthPoleActionStyle())
+                        Button { Task { await refreshRepositoryKinds() } } label: {
+                            Label(isRefreshingRepositories ? "Refreshing…" : "Refresh workspace", systemImage: "arrow.clockwise")
+                        }
+                        .buttonStyle(NorthPoleActionStyle())
+                        .disabled(isRefreshingRepositories || repositories.isEmpty)
                         Button { openWorkspaceInsights() } label: {
                             Label("Workspace insights", systemImage: "square.grid.2x2")
                         }
@@ -545,6 +561,16 @@ struct NorthPoleMainView: View {
                     }
                 }
 
+                WorkspaceCommandCenterView(
+                    repositories: repositories,
+                    statuses: repositoryStatuses,
+                    onOpenRepository: { navigate(to: $0.path) },
+                    onOpenInsights: { openWorkspaceInsights() }
+                )
+                RepositoryCollectionsView(
+                    repositories: repositories,
+                    onOpenRepository: { navigate(to: $0.path) }
+                )
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
                         Text("Recently opened").font(.system(size: 17, weight: .semibold))
@@ -1112,22 +1138,73 @@ struct NorthPoleMainView: View {
     }
 
     private func refreshRepositoryKinds() async {
-        for repository in repositories {
-            await refreshRepositoryKind(at: repository)
+        guard !isRefreshingRepositories else { return }
+        let roots = repositories
+        guard !roots.isEmpty else { return }
+        isRefreshingRepositories = true
+        defer { isRefreshingRepositories = false }
+        var nextIndex = 0
+        var results: [(URL, Result<GitStatus?, String>)] = []
+        await withTaskGroup(of: (URL, Result<GitStatus?, String>).self) { group in
+            while nextIndex < min(6, roots.count) {
+                let root = roots[nextIndex]
+                group.addTask {
+                    do { return (root, .success(try await GitService().status(for: root, forceRefresh: true))) }
+                    catch { return (root, .failure(error.localizedDescription)) }
+                }
+                nextIndex += 1
+            }
+            while let result = await group.next() {
+                results.append(result)
+                if nextIndex < roots.count {
+                    let root = roots[nextIndex]
+                    group.addTask {
+                        do { return (root, .success(try await GitService().status(for: root, forceRefresh: true))) }
+                        catch { return (root, .failure(error.localizedDescription)) }
+                    }
+                    nextIndex += 1
+                }
+            }
         }
+        var failures: [String] = []
+        for (root, result) in results {
+            let path = root.standardizedFileURL.path
+            switch result {
+            case .success(let status):
+                if let status {
+                    repositoryStatuses[path] = status
+                    nonGitRepositoryPaths.remove(path)
+                } else {
+                    repositoryStatuses.removeValue(forKey: path)
+                    nonGitRepositoryPaths.insert(path)
+                }
+            case .failure(let message):
+                if let previous = repositoryStatuses[path] {
+                    repositoryStatuses[path] = previous.markingStale(message)
+                } else {
+                    failures.append("\(root.lastPathComponent): \(message)")
+                }
+            }
+        }
+        if !failures.isEmpty { errorMessage = failures.joined(separator: "\n") }
     }
 
     private func refreshRepositoryKind(at folder: URL) async {
+        let path = folder.standardizedFileURL.path
         do {
-            if let status = try await GitService().status(for: folder) {
-                repositoryStatuses[folder.standardizedFileURL.path] = status
-                nonGitRepositoryPaths.remove(folder.standardizedFileURL.path)
+            if let status = try await GitService().status(for: folder, forceRefresh: true) {
+                repositoryStatuses[path] = status
+                nonGitRepositoryPaths.remove(path)
             } else {
-                repositoryStatuses.removeValue(forKey: folder.standardizedFileURL.path)
-                nonGitRepositoryPaths.insert(folder.standardizedFileURL.path)
+                repositoryStatuses.removeValue(forKey: path)
+                nonGitRepositoryPaths.insert(path)
             }
         } catch {
-            nonGitRepositoryPaths.insert(folder.standardizedFileURL.path)
+            if let previous = repositoryStatuses[path] {
+                repositoryStatuses[path] = previous.markingStale(error.localizedDescription)
+            } else {
+                errorMessage = error.localizedDescription
+            }
         }
     }
 
