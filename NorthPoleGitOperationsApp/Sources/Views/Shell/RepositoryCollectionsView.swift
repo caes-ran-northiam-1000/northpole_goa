@@ -17,6 +17,10 @@ struct RepositoryCollectionsView: View {
     @AppStorage("northpole.repositoryCollections.v1") private var collectionsJSON = "[]"
     @State private var newCollectionName = ""
     @State private var validationMessage: String?
+    @State private var pendingCollectionFetch: RepositoryCollection?
+    @State private var fetchingCollectionID: UUID?
+    @State private var collectionFetchTask: Task<Void, Never>?
+    @State private var fetchSummaries: [UUID: String] = [:]
 
     private var collections: [RepositoryCollection] {
         guard let data = collectionsJSON.data(using: .utf8),
@@ -59,6 +63,23 @@ struct RepositoryCollectionsView: View {
                 .strokeBorder(Color.outline.opacity(0.75)).allowsHitTesting(false)
         }
         .accessibilityIdentifier("northpole.repository.collections")
+        .confirmationDialog(
+            "Fetch collection remotes?",
+            isPresented: Binding(
+                get: { pendingCollectionFetch != nil },
+                set: { if !$0 { pendingCollectionFetch = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: pendingCollectionFetch
+        ) { collection in
+            Button("Fetch \(collection.name)") {
+                pendingCollectionFetch = nil
+                fetchCollection(collection)
+            }
+            Button("Cancel", role: .cancel) { pendingCollectionFetch = nil }
+        } message: { collection in
+            Text("Fetch and prune configured remotes for its \(collection.repositoryPaths.count) member(s). This updates tracking refs only, not checked-out files.")
+        }
     }
 
     private func collectionCard(_ collection: RepositoryCollection) -> some View {
@@ -71,6 +92,18 @@ struct RepositoryCollectionsView: View {
                 Text(collection.name).font(.callout.weight(.semibold))
                 Text("\(collection.repositoryPaths.count)").font(.caption.monospacedDigit()).foregroundStyle(Color.textSecondary)
                 Spacer()
+                if fetchingCollectionID == collection.id {
+                    Button("Cancel") { collectionFetchTask?.cancel() }
+                        .buttonStyle(.borderless)
+                } else {
+                    Button {
+                        pendingCollectionFetch = collection
+                    } label: {
+                        Label("Fetch group", systemImage: "arrow.down.circle").font(.caption)
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(members.isEmpty || fetchingCollectionID != nil)
+                }
                 Menu {
                     ForEach(repositories, id: \.path) { repository in
                         let selected = collection.repositoryPaths.contains(repository.standardizedFileURL.path)
@@ -108,6 +141,12 @@ struct RepositoryCollectionsView: View {
                         .padding(.horizontal, 8).padding(.vertical, 6)
                         .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 8))
                     }
+                }
+                if let summary = fetchSummaries[collection.id] {
+                    Text(summary)
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
+                        .textSelection(.enabled)
                 }
             }
         }
@@ -155,5 +194,45 @@ struct RepositoryCollectionsView: View {
             return
         }
         collectionsJSON = json
+    }
+
+    private func fetchCollection(_ collection: RepositoryCollection) {
+        guard fetchingCollectionID == nil else { return }
+        let members = collection.repositoryPaths.compactMap { path in
+            repositories.first { $0.standardizedFileURL.path == path }
+        }
+        guard !members.isEmpty else { return }
+        fetchingCollectionID = collection.id
+        fetchSummaries[collection.id] = "Fetching \(members.count) repositories…"
+        collectionFetchTask = Task {
+            let git = GitService()
+            var fetched = 0
+            var failures: [String] = []
+            for repository in members {
+                guard !Task.isCancelled else { break }
+                do {
+                    try await git.fetchAll(
+                        in: repository,
+                        overridePath: UserDefaults.standard.string(forKey: "rbwm.gitPathOverride")
+                    )
+                    fetched += 1
+                    try await ActivityLog.shared.record(
+                        .gitFetch,
+                        "Fetched collection repository",
+                        location: repository
+                    )
+                } catch {
+                    failures.append("\(repository.lastPathComponent): \(error.localizedDescription)")
+                }
+            }
+            let cancelled = Task.isCancelled
+            fetchingCollectionID = nil
+            collectionFetchTask = nil
+            let result = cancelled
+                ? "Stopped after \(fetched) of \(members.count) fetches."
+                : "Fetched \(fetched) of \(members.count) repositories."
+            fetchSummaries[collection.id] = result
+                + (failures.isEmpty ? "" : " \(failures.count) issues: \(failures.joined(separator: " · "))")
+        }
     }
 }

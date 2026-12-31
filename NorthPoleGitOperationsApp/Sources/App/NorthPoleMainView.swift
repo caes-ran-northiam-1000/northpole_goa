@@ -23,6 +23,11 @@ private enum FolderRenameError: LocalizedError {
     }
 }
 
+private enum RepositoryStatusRefreshResult: Sendable {
+    case success(GitStatus?)
+    case failure(String)
+}
+
 enum ShellRailMetrics {
     static let thickness: CGFloat = 36 * 1.2
     static let trafficLightSpace: CGFloat = 96
@@ -565,7 +570,8 @@ struct NorthPoleMainView: View {
                     repositories: repositories,
                     statuses: repositoryStatuses,
                     onOpenRepository: { navigate(to: $0.path) },
-                    onOpenInsights: { openWorkspaceInsights() }
+                    onOpenInsights: { openWorkspaceInsights() },
+                    onRefresh: { await refreshRepositoryKinds() }
                 )
                 RepositoryCollectionsView(
                     repositories: repositories,
@@ -1144,8 +1150,8 @@ struct NorthPoleMainView: View {
         isRefreshingRepositories = true
         defer { isRefreshingRepositories = false }
         var nextIndex = 0
-        var results: [(URL, Result<GitStatus?, String>)] = []
-        await withTaskGroup(of: (URL, Result<GitStatus?, String>).self) { group in
+        var results: [(URL, RepositoryStatusRefreshResult)] = []
+        await withTaskGroup(of: (URL, RepositoryStatusRefreshResult).self) { group in
             while nextIndex < min(6, roots.count) {
                 let root = roots[nextIndex]
                 group.addTask {

@@ -328,7 +328,10 @@ struct GitBranchesPanel: View {
             isWorking: isWorking,
             path: $worktreePath,
             branch: $worktreeBranch,
-            onOpen: { NSWorkspace.shared.open($0.path) },
+            onSuggestPath: suggestWorktreePath,
+            onOpen: { worktree in
+                NotificationCenter.default.post(name: .rbwmOpenURLs, object: [worktree.path])
+            },
             onRemove: { pendingWorktreeRemoval = $0 },
             onCreate: createWorktree
         )
@@ -348,9 +351,10 @@ struct GitBranchesPanel: View {
         let path = worktreePath.trimmingCharacters(in: .whitespacesAndNewlines)
         let branch = worktreeBranch.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !path.isEmpty, !branch.isEmpty else { return }
+        let worktreeURL = URL(fileURLWithPath: path, isDirectory: true).standardizedFileURL
         run {
             try await worktreeService.addNewBranch(
-                at: URL(fileURLWithPath: path, isDirectory: true),
+                at: worktreeURL,
                 branch: branch,
                 in: status.root,
                 overridePath: gitOverridePath
@@ -358,7 +362,29 @@ struct GitBranchesPanel: View {
             worktrees = try await worktreeService.list(in: status.root, overridePath: gitOverridePath)
             worktreePath = ""
             worktreeBranch = ""
+            NotificationCenter.default.post(name: .rbwmOpenURLs, object: [worktreeURL])
+            do {
+                try await ActivityLog.shared.record(
+                    .worktree,
+                    "Created task worktree",
+                    location: worktreeURL,
+                    details: branch
+                )
+            } catch {
+                errorMessage = "The worktree was created, but its activity entry could not be saved: \(error.localizedDescription)"
+            }
         }
+    }
+
+    private func suggestWorktreePath() {
+        let name = worktreeBranch.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let component = name
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: " ", with: "-")
+        worktreePath = status.root.deletingLastPathComponent()
+            .appendingPathComponent("\(status.root.lastPathComponent)-\(component)", isDirectory: true)
+            .path
     }
 
     @MainActor

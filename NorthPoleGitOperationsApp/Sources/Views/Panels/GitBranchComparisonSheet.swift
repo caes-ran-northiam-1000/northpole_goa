@@ -85,7 +85,7 @@ struct GitBranchComparisonSheet: View {
                         if let selectedDiff, !selectedDiff.isEmpty {
                             GitHighlightedDiffView(diff: selectedDiff, filePath: selectedFile, colorScheme: colorScheme)
                                 .clipShape(RoundedRectangle(cornerRadius: 9))
-                        } else if let selectedFile, !loadingDiff {
+                        } else if selectedFile != nil, !loadingDiff {
                             ContentUnavailableView(
                                 "No textual diff",
                                 systemImage: "doc.text",

@@ -6,6 +6,7 @@ struct GitWorktreesSection: View {
     let isWorking: Bool
     @Binding var path: String
     @Binding var branch: String
+    let onSuggestPath: () -> Void
     let onOpen: (GitWorktree) -> Void
     let onRemove: (GitWorktree) -> Void
     let onCreate: () -> Void
@@ -29,13 +30,19 @@ struct GitWorktreesSection: View {
                     worktreeRow(worktree)
                 }
             }
-            TextField("New worktree folder path", text: $path)
-                .rbwmTextInputShortcutScope()
-                .textFieldStyle(.roundedBorder)
+            HStack(spacing: 7) {
+                TextField("New worktree folder path", text: $path)
+                    .rbwmTextInputShortcutScope()
+                    .textFieldStyle(.roundedBorder)
+                Button("Suggest") { onSuggestPath() }
+                    .buttonStyle(.borderless)
+                    .disabled(isWorking || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .help("Suggest a sibling folder for an isolated task worktree.")
+            }
             TextField("New branch name", text: $branch)
                 .rbwmTextInputShortcutScope()
                 .textFieldStyle(.roundedBorder)
-            Button("Create worktree", action: onCreate)
+            Button("Create and open task worktree", action: onCreate)
                 .buttonStyle(.borderless)
                 .disabled(isWorking || path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     || branch.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

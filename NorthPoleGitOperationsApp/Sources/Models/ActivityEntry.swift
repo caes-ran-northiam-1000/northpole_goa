@@ -4,6 +4,7 @@ import Foundation
 struct ActivityEntry: Identifiable, Codable, Hashable, Sendable {
     enum Kind: String, CaseIterable, Codable, Sendable {
         case open, copy, comment, commit, createFolder, rename, duplicate, moveToBin, move, quickAction, finderTag
+        case gitFetch, gitPush, gitUpdate, pullRequest, gitWorkflow, worktree, release
     }
 
     let id: UUID
@@ -44,6 +45,13 @@ extension ActivityEntry.Kind {
         case .move: "Moved"
         case .quickAction: "Quick Action"
         case .finderTag: "Finder Tag"
+        case .gitFetch: "Fetched"
+        case .gitPush: "Pushed"
+        case .gitUpdate: "Updated branch"
+        case .pullRequest: "Pull request"
+        case .gitWorkflow: "Git workflow"
+        case .worktree: "Worktree"
+        case .release: "Release"
         }
     }
 }

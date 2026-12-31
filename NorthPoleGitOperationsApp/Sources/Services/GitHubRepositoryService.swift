@@ -221,6 +221,49 @@ private struct GitHubRepositoryRenamePayload: Encodable {
     let name: String
 }
 
+private struct GitHubCreatePullRequestPayload: Encodable {
+    let title: String
+    let head: String
+    let base: String
+    let body: String
+    let draft: Bool
+}
+
+private struct GitHubDefaultBranchResponse: Decodable {
+    let defaultBranch: String
+    enum CodingKeys: String, CodingKey { case defaultBranch = "default_branch" }
+}
+
+private struct GitHubCreateReleasePayload: Encodable {
+    let tagName: String
+    let name: String
+    let body: String
+    let draft: Bool
+    let prerelease: Bool
+    let generateReleaseNotes: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case name, body, draft, prerelease
+        case tagName = "tag_name"
+        case generateReleaseNotes = "generate_release_notes"
+    }
+}
+
+struct GitHubRelease: Decodable, Equatable, Sendable {
+    let id: Int
+    let tagName: String
+    let name: String?
+    let htmlURL: URL
+    let draft: Bool
+    let prerelease: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, name, draft, prerelease
+        case tagName = "tag_name"
+        case htmlURL = "html_url"
+    }
+}
+
 struct GitHubRepositoryUpdatePayload: Encodable {
     let description: String?
     let homepage: String?
@@ -263,6 +306,97 @@ actor GitHubRepositoryService {
         let data = try await request(method: "GET", path: "/user")
         do {
             return try makeDecoder().decode(GitHubAuthenticatedUserPayload.self, from: data).profile
+        } catch {
+            throw GitHubRepositoryAPIError.invalidResponse
+        }
+    }
+
+    func defaultBranch(remoteURL: String) async throws -> String {
+        guard let repository = GitHubStatusService.parseGitHubRemote(remoteURL) else {
+            throw GitHubRepositoryAPIError.validation("Pull requests are currently supported for github.com remotes.")
+        }
+        let data = try await request(
+            method: "GET",
+            path: "/repos/\(repository.owner)/\(repository.repository)"
+        )
+        do {
+            let response = try makeDecoder().decode(GitHubDefaultBranchResponse.self, from: data)
+            guard !response.defaultBranch.isEmpty else { throw GitHubRepositoryAPIError.invalidResponse }
+            return response.defaultBranch
+        } catch let error as GitHubRepositoryAPIError {
+            throw error
+        } catch {
+            throw GitHubRepositoryAPIError.invalidResponse
+        }
+    }
+
+    func createPullRequest(
+        remoteURL: String,
+        head: String,
+        base: String,
+        title: String,
+        body: String
+    ) async throws -> GitHubPullRequestStatus {
+        guard let repository = GitHubStatusService.parseGitHubRemote(remoteURL) else {
+            throw GitHubRepositoryAPIError.validation("Pull requests are currently supported for github.com remotes.")
+        }
+        let normalizedHead = head.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedBase = base.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedHead.isEmpty, !normalizedBase.isEmpty, !normalizedTitle.isEmpty,
+              ![normalizedHead, normalizedBase, normalizedTitle].contains(where: { $0.contains(where: \.isNewline) }) else {
+            throw GitHubRepositoryAPIError.validation("Enter a title, head branch and base branch on one line.")
+        }
+        let payload = GitHubCreatePullRequestPayload(
+            title: normalizedTitle,
+            head: normalizedHead,
+            base: normalizedBase,
+            body: body.trimmingCharacters(in: .whitespacesAndNewlines),
+            draft: false
+        )
+        let data = try await request(
+            method: "POST",
+            path: "/repos/\(repository.owner)/\(repository.repository)/pulls",
+            body: try JSONEncoder().encode(payload)
+        )
+        do {
+            return try makeDecoder().decode(GitHubPullRequestStatus.self, from: data)
+        } catch {
+            throw GitHubRepositoryAPIError.invalidResponse
+        }
+    }
+
+    func createRelease(
+        remoteURL: String,
+        tagName: String,
+        title: String,
+        notes: String,
+        isPrerelease: Bool
+    ) async throws -> GitHubRelease {
+        guard let repository = GitHubStatusService.parseGitHubRemote(remoteURL) else {
+            throw GitHubRepositoryAPIError.validation("GitHub Releases are currently supported for github.com remotes.")
+        }
+        let normalizedTag = tagName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedTag.isEmpty, !normalizedTitle.isEmpty,
+              ![normalizedTag, normalizedTitle].contains(where: { $0.contains(where: \.isNewline) }) else {
+            throw GitHubRepositoryAPIError.validation("Enter a tag name and single-line release title.")
+        }
+        let payload = GitHubCreateReleasePayload(
+            tagName: normalizedTag,
+            name: normalizedTitle,
+            body: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+            draft: false,
+            prerelease: isPrerelease,
+            generateReleaseNotes: false
+        )
+        let data = try await request(
+            method: "POST",
+            path: "/repos/\(repository.owner)/\(repository.repository)/releases",
+            body: try JSONEncoder().encode(payload)
+        )
+        do {
+            return try makeDecoder().decode(GitHubRelease.self, from: data)
         } catch {
             throw GitHubRepositoryAPIError.invalidResponse
         }

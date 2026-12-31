@@ -184,6 +184,17 @@ struct GitCommitComposerSheet: View {
                 overridePath: gitOverridePath
             )
             await onCommitted()
+            do {
+                try await ActivityLog.shared.record(
+                    .commit,
+                    "Created Git commit",
+                    location: root,
+                    details: "\(stagedEntries.count) staged file(s) on \(branch ?? "detached HEAD")"
+                )
+            } catch {
+                errorMessage = "The commit succeeded, but its activity entry could not be saved: \(error.localizedDescription)"
+                return
+            }
             dismiss()
         } catch {
             errorMessage = error.localizedDescription

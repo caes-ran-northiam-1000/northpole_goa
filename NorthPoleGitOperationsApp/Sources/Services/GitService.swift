@@ -618,6 +618,38 @@ struct GitService: Sendable {
         )
     }
 
+    func applyReviewedFastForwardUpdate(
+        branch: String,
+        upstream: String,
+        localObjectID: String,
+        upstreamObjectID: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws -> Int {
+        guard let current = try await status(for: root, overridePath: overridePath, forceRefresh: true),
+              current.branch == branch,
+              current.upstream == upstream else {
+            throw GitServiceError.safeUpdatePreviewStale
+        }
+        guard current.entries.isEmpty else { throw GitServiceError.dirtyWorkingTree }
+
+        let localHead = try await runGitOutput(["rev-parse", "--verify", "HEAD^{commit}"], in: root, overridePath: overridePath)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let upstreamHead = try await runGitOutput(
+            ["rev-parse", "--verify", "\(upstream)^{commit}"],
+            in: root,
+            overridePath: overridePath
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard localHead == localObjectID, upstreamHead == upstreamObjectID else {
+            throw GitServiceError.safeUpdatePreviewStale
+        }
+        guard current.ahead == 0 else { throw GitServiceError.safeUpdateCannotFastForward }
+        guard current.behind > 0 else { return 0 }
+
+        try await runGit(["merge", "--ff-only", upstream], in: root, overridePath: overridePath)
+        return current.behind
+    }
+
     func push(in root: URL, overridePath: String? = nil) async throws {
         try await runGit(["push"], in: root, overridePath: overridePath, authenticateWithGitHub: true)
     }
@@ -981,6 +1013,8 @@ enum GitServiceError: Error, LocalizedError, Sendable {
     case missingUpstream
     case invalidRemoteName
     case invalidRemoteURL
+    case safeUpdatePreviewStale
+    case safeUpdateCannotFastForward
     case remoteBranchAlreadyExists(String)
     case remoteBranchNotFound(String)
     case remoteBranchNameUnchanged(String)
@@ -1003,6 +1037,8 @@ enum GitServiceError: Error, LocalizedError, Sendable {
         case .missingUpstream: "This branch does not have an upstream configured."
         case .invalidRemoteName: "Enter a valid remote name."
         case .invalidRemoteURL: "Enter a valid remote URL."
+        case .safeUpdatePreviewStale: "The branch or remote-tracking reference changed after review. Fetch and preview the update again."
+        case .safeUpdateCannotFastForward: "This branch has local-only commits and cannot be safely fast-forwarded. Reconcile it manually."
         case .remoteBranchAlreadyExists(let name): "Remote branch \(name) already exists."
         case .remoteBranchNotFound(let name): "Remote branch \(name) was not found on the selected remote."
         case .remoteBranchNameUnchanged(let name): "Remote branch \(name) already has that name."

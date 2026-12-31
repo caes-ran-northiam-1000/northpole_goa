@@ -8,14 +8,31 @@ private struct GitRemotePushPlan {
     let configureUpstream: Bool
 }
 
+private struct GitFastForwardUpdatePreview: Equatable {
+    let branch: String
+    let upstream: String
+    let localObjectID: String
+    let upstreamObjectID: String
+    let ahead: Int
+    let behind: Int
+}
+
+private enum GitRemoteSyncSheet: String, Identifiable {
+    case createPullRequest
+    case prepareRelease
+    var id: String { rawValue }
+}
+
 private enum GitRemoteSyncConfirmation: Identifiable {
     case fetch(String)
     case push(GitRemotePushPlan)
+    case safeUpdate(GitFastForwardUpdatePreview)
 
     var id: String {
         switch self {
         case .fetch(let remote): "fetch-\(remote)"
         case .push(let plan): "push-\(plan.remote)-\(plan.sourceBranch)-\(plan.destinationBranch)"
+        case .safeUpdate(let preview): "update-\(preview.branch)-\(preview.upstream)"
         }
     }
 
@@ -23,6 +40,7 @@ private enum GitRemoteSyncConfirmation: Identifiable {
         switch self {
         case .fetch(let remote): "Fetch from \(remote)?"
         case .push(let plan): "Push \(plan.sourceBranch) to \(plan.remote)/\(plan.destinationBranch)?"
+        case .safeUpdate(let preview): "Fast-forward \(preview.branch)?"
         }
     }
 
@@ -32,6 +50,8 @@ private enum GitRemoteSyncConfirmation: Identifiable {
             "Fetch updates the selected remote-tracking references and prunes stale remote-tracking branches. It does not merge or modify your checked-out files."
         case .push:
             "Only commits reachable from the selected local branch are sent. Uncommitted working-tree changes are not included. The dry run cannot guarantee that branch protection or server-side hooks will accept the real push."
+        case .safeUpdate(let preview):
+            "The reviewed fetch refreshed remote-tracking refs. Git will fast-forward \(preview.branch) from \(preview.upstream) only if the reviewed local and upstream commit IDs still match and the working tree remains clean. Diverged branches are never rebased or merged."
         }
     }
 }
@@ -60,8 +80,12 @@ struct GitRemoteSyncPanel: View {
     @State private var isFetching = false
     @State private var isPreviewingPush = false
     @State private var isPushing = false
+    @State private var isPreviewingSafeUpdate = false
+    @State private var isApplyingSafeUpdate = false
     @State private var configureUpstreamAfterPush = true
     @State private var pendingConfirmation: GitRemoteSyncConfirmation?
+    @State private var activeSheet: GitRemoteSyncSheet?
+    @State private var safeUpdatePreview: GitFastForwardUpdatePreview?
 
     private let service = GitService()
 
@@ -79,6 +103,7 @@ struct GitRemoteSyncPanel: View {
 
     private var isBusy: Bool {
         isInspecting || isPreviewingFetch || isFetching || isPreviewingPush || isPushing
+            || isPreviewingSafeUpdate || isApplyingSafeUpdate
     }
 
     private var previewMatchesCurrentSelection: Bool {
@@ -98,54 +123,91 @@ struct GitRemoteSyncPanel: View {
             && remotes.contains(selectedRemote)
     }
 
+    private var canCreatePullRequest: Bool {
+        guard githubConnection != nil,
+              selectedRemoteURL.flatMap(GitHubStatusService.parseGitHubRemote) != nil,
+              let localBranch = localBranches.first(where: { $0.name == sourceBranch }) else {
+            return false
+        }
+        return remoteHeads.first(where: { $0.name == destinationBranch })?.objectID == localBranch.objectID
+    }
+
+    private var canPrepareRelease: Bool {
+        githubConnection != nil
+            && selectedRemoteURL.flatMap(GitHubStatusService.parseGitHubRemote) != nil
+            && status.branch != nil
+            && status.branch == sourceBranch
+            && status.entries.isEmpty
+    }
+
+    private var panelTaskID: String {
+        let branchIDs = localBranches.map { "\($0.id):\($0.objectID)" }.joined(separator: "|")
+        return [status.root.standardizedFileURL.path, status.branch ?? "", branchIDs, remotes.joined(separator: "|")]
+            .joined(separator: "|")
+    }
+
+    @ViewBuilder
+    private var previewCards: some View {
+        if let fetchPreview {
+            outputCard(
+                title: "Fetch preview",
+                subtitle: "Dry run · remote-tracking references were not changed",
+                output: fetchPreview.isEmpty ? "No incoming reference updates were reported." : fetchPreview,
+                symbol: "arrow.down.circle"
+            )
+        }
+        if let safeUpdatePreview {
+            safeUpdatePreviewCard(safeUpdatePreview)
+        }
+        if let pushPreview, previewMatchesCurrentSelection {
+            pushPreviewCard(pushPreview)
+        }
+    }
+
+    @ViewBuilder
+    private var messageCards: some View {
+        if let errorMessage {
+            Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
+                .rbwmFont(size: 12)
+                .foregroundStyle(Color.red)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let statusMessage {
+            Label(statusMessage, systemImage: "checkmark.circle.fill")
+                .rbwmFont(size: 12)
+                .foregroundStyle(Color.green)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Remote sync").rbwmFont(size: 18, weight: .bold)
+            Text("Inspect remote access, preview incoming updates, and review a push before publishing it.")
+                .rbwmFont(size: 12)
+                .foregroundStyle(Color.textSecondary)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Remote sync").rbwmFont(size: 18, weight: .bold)
-                    Text("Inspect remote access, preview incoming updates, and review a push before publishing it.")
-                        .rbwmFont(size: 12)
-                        .foregroundStyle(Color.textSecondary)
-                }
-
+                header
                 authenticationCard
                 targetCard
                 actionsCard
-
-                if let fetchPreview {
-                    outputCard(
-                        title: "Fetch preview",
-                        subtitle: "Dry run · remote-tracking references were not changed",
-                        output: fetchPreview.isEmpty ? "No incoming reference updates were reported." : fetchPreview,
-                        symbol: "arrow.down.circle"
-                    )
-                }
-
-                if let pushPreview, previewMatchesCurrentSelection {
-                    pushPreviewCard(pushPreview)
-                }
-
+                previewCards
                 remoteBranchesCard
-
-                if let errorMessage {
-                    Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                        .rbwmFont(size: 12)
-                        .foregroundStyle(Color.red)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if let statusMessage {
-                    Label(statusMessage, systemImage: "checkmark.circle.fill")
-                        .rbwmFont(size: 12)
-                        .foregroundStyle(Color.green)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                pullRequestCard
+                releaseCard
+                messageCards
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .task(id: "\(status.root.standardizedFileURL.path)|\(status.branch ?? "")|\(localBranches.map { "\($0.id):\($0.objectID)" }.joined(separator: "|"))|\(remotes.joined(separator: "|"))") {
+        .task(id: panelTaskID) {
             if !remotes.contains(selectedRemote) {
                 selectedRemote = remotes.first ?? ""
             }
@@ -154,6 +216,10 @@ struct GitRemoteSyncPanel: View {
                 sourceBranch = status.branch.flatMap { names.contains($0) ? $0 : nil }
                     ?? names.first
                     ?? ""
+            }
+            if safeUpdatePreview?.branch != status.branch
+                || safeUpdatePreview?.upstream != status.upstream {
+                safeUpdatePreview = nil
             }
             if destinationBranch.isEmpty {
                 destinationBranch = sourceBranch
@@ -173,6 +239,7 @@ struct GitRemoteSyncPanel: View {
             selectedRemoteURL = nil
             fetchPreview = nil
             pushPreview = nil
+            safeUpdatePreview = nil
             statusMessage = nil
             errorMessage = nil
         }
@@ -204,10 +271,39 @@ struct GitRemoteSyncPanel: View {
                     pendingConfirmation = nil
                     Task { await executePush(plan) }
                 }
+            case .safeUpdate(let preview):
+                Button("Fast-forward branch") {
+                    pendingConfirmation = nil
+                    Task { await applySafeUpdate(preview) }
+                }
             }
             Button("Cancel", role: .cancel) { pendingConfirmation = nil }
         } message: { action in
             Text(action.message)
+        }
+        .sheet(item: $activeSheet) { sheet in
+            if let selectedRemoteURL {
+                switch sheet {
+                case .createPullRequest:
+                GitCreatePullRequestSheet(remoteURL: selectedRemoteURL, headBranch: destinationBranch) { pullRequest in
+                    statusMessage = "Created pull request #\(pullRequest.number): \(pullRequest.title)"
+                    Task {
+                        await recordGitActivity(
+                            .pullRequest,
+                            "Created pull request #\(pullRequest.number)",
+                            details: pullRequest.title
+                        )
+                    }
+                }
+                case .prepareRelease:
+                    GitReleasePreparationSheet(
+                        root: status.root,
+                        remoteURL: selectedRemoteURL,
+                        remote: selectedRemote,
+                        gitOverridePath: gitOverridePath
+                    )
+                }
+            }
         }
     }
 
@@ -363,9 +459,55 @@ struct GitRemoteSyncPanel: View {
             .disabled(!canPreviewPush)
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Text("Fetch updates remote-tracking references only. Push sends committed history; the working copy and uncommitted changes are never uploaded by this action.")
+            Button {
+                Task { await createSafeUpdatePreview() }
+            } label: {
+                if isPreviewingSafeUpdate {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Label("Review safe branch update", systemImage: "arrow.down.to.line")
+                }
+            }
+            .buttonStyle(.bordered)
+            .disabled(isBusy || status.branch == nil || status.upstream == nil || !status.entries.isEmpty)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("Fetch updates remote-tracking references only. A reviewed update permits a fast-forward only; dirty or diverged branches are left untouched.")
                 .rbwmFont(size: 10)
                 .foregroundStyle(Color.textSecondary)
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func safeUpdatePreviewCard(_ preview: GitFastForwardUpdatePreview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Safe update review", systemImage: "arrow.down.to.line")
+                .rbwmFont(size: 13, weight: .semibold)
+            Text("\(preview.branch) tracks \(preview.upstream)")
+                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .textSelection(.enabled)
+            Text("Local \(String(preview.localObjectID.prefix(8))) · Upstream \(String(preview.upstreamObjectID.prefix(8)))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(Color.textSecondary)
+            Text("After fetch: ↑\(preview.ahead) local-only · ↓\(preview.behind) incoming")
+                .rbwmFont(size: 11)
+                .foregroundStyle(Color.textSecondary)
+            if preview.behind == 0 {
+                Text(preview.ahead > 0
+                    ? "This branch has local commits and cannot be fast-forwarded safely."
+                    : "The tracking branch is already up to date.")
+                    .rbwmFont(size: 11)
+                    .foregroundStyle(preview.ahead > 0 ? Color.orange : Color.textSecondary)
+            }
+            Button {
+                pendingConfirmation = .safeUpdate(preview)
+            } label: {
+                Label("Review complete · Fast-forward…", systemImage: "arrow.down.circle.fill")
+            }
+            .buttonStyle(.borderedProminent)
+            .disabled(isBusy || preview.ahead != 0 || preview.behind == 0)
         }
         .padding(13)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -479,6 +621,52 @@ struct GitRemoteSyncPanel: View {
         .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
+    private var pullRequestCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Pull request", systemImage: "arrow.triangle.pull")
+                .rbwmFont(size: 13, weight: .semibold)
+            Text("Create a PR from the pushed branch. The head branch must match the current local commit on the selected GitHub remote.")
+                .rbwmFont(size: 10)
+                .foregroundStyle(Color.textSecondary)
+            Button {
+                activeSheet = .createPullRequest
+            } label: {
+                Label("Create pull request…", systemImage: "arrow.up.right.square")
+            }
+            .buttonStyle(.bordered)
+            .disabled(isBusy || !canCreatePullRequest)
+            .help(canCreatePullRequest
+                ? "Create a pull request for the pushed branch."
+                : "Push the selected branch to GitHub and connect GitHub in Settings first.")
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private var releaseCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Release workflow", systemImage: "tag")
+                .rbwmFont(size: 13, weight: .semibold)
+            Text("Check that the current branch is clean and synchronized, create an annotated tag, review a dry-run push, and publish a GitHub release.")
+                .rbwmFont(size: 10)
+                .foregroundStyle(Color.textSecondary)
+            Button {
+                activeSheet = .prepareRelease
+            } label: {
+                Label("Prepare release…", systemImage: "shippingbox")
+            }
+            .buttonStyle(.bordered)
+            .disabled(isBusy || !canPrepareRelease)
+            .help(canPrepareRelease
+                ? "Run release preflight for the current branch."
+                : "Select the current branch on a connected GitHub remote and commit working-tree changes first.")
+        }
+        .padding(13)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
     private func outputCard(title: String, subtitle: String, output: String, symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: symbol).rbwmFont(size: 12, weight: .semibold)
@@ -547,6 +735,83 @@ struct GitRemoteSyncPanel: View {
         }
     }
 
+    private func createSafeUpdatePreview() async {
+        guard !isBusy,
+              let branch = status.branch,
+              let upstream = status.upstream,
+              status.entries.isEmpty else {
+            errorMessage = "A safe update requires a current branch, an upstream and a clean working tree."
+            return
+        }
+        isPreviewingSafeUpdate = true
+        errorMessage = nil
+        safeUpdatePreview = nil
+        defer { isPreviewingSafeUpdate = false }
+        do {
+            try await service.fetchAll(in: status.root, overridePath: gitOverridePath)
+            guard let fetchedStatus = try await service.status(
+                for: status.root,
+                overridePath: gitOverridePath,
+                forceRefresh: true
+            ), fetchedStatus.branch == branch, fetchedStatus.upstream == upstream else {
+                throw GitServiceError.safeUpdatePreviewStale
+            }
+            guard fetchedStatus.entries.isEmpty else { throw GitServiceError.dirtyWorkingTree }
+            let localHead = try await service.runGitOutput(
+                ["rev-parse", "--verify", "HEAD^{commit}"],
+                in: status.root,
+                overridePath: gitOverridePath
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            let upstreamHead = try await service.runGitOutput(
+                ["rev-parse", "--verify", "\(upstream)^{commit}"],
+                in: status.root,
+                overridePath: gitOverridePath
+            ).trimmingCharacters(in: .whitespacesAndNewlines)
+            safeUpdatePreview = GitFastForwardUpdatePreview(
+                branch: branch,
+                upstream: upstream,
+                localObjectID: localHead,
+                upstreamObjectID: upstreamHead,
+                ahead: fetchedStatus.ahead,
+                behind: fetchedStatus.behind
+            )
+            statusMessage = "Fetched remotes and prepared a review against the refreshed tracking refs."
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
+    private func applySafeUpdate(_ preview: GitFastForwardUpdatePreview) async {
+        guard !isBusy, safeUpdatePreview == preview else {
+            errorMessage = "The update preview is no longer current. Review the update again."
+            return
+        }
+        isApplyingSafeUpdate = true
+        errorMessage = nil
+        statusMessage = nil
+        defer { isApplyingSafeUpdate = false }
+        do {
+            let updatedCount = try await service.applyReviewedFastForwardUpdate(
+                branch: preview.branch,
+                upstream: preview.upstream,
+                localObjectID: preview.localObjectID,
+                upstreamObjectID: preview.upstreamObjectID,
+                in: status.root,
+                overridePath: gitOverridePath
+            )
+            safeUpdatePreview = nil
+            await onRefresh()
+            statusMessage = updatedCount == 0
+                ? "\(preview.branch) was already up to date."
+                : "Fast-forwarded \(preview.branch) by \(updatedCount) commit(s)."
+            if updatedCount > 0 {
+                await recordGitActivity(.gitUpdate, "Fast-forwarded \(preview.branch)", details: "\(updatedCount) commits")
+            }
+        } catch {
+            errorMessage = error.localizedDescription
+        }
+    }
+
     private func executeFetch(_ remote: String) async {
         guard !isBusy, remotes.contains(remote) else { return }
         isFetching = true
@@ -558,6 +823,7 @@ struct GitRemoteSyncPanel: View {
             await onRefresh()
             await inspectSelectedRemote()
             statusMessage = "Fetched \(remote). Remote-tracking branches and repository status were refreshed."
+            await recordGitActivity(.gitFetch, "Fetched \(remote)")
         } catch {
             isFetching = false
             errorMessage = error.localizedDescription
@@ -624,6 +890,15 @@ struct GitRemoteSyncPanel: View {
         await onRefresh()
         await inspectSelectedRemote()
         statusMessage = "Pushed \(plan.sourceBranch) to \(plan.remote)/\(plan.destinationBranch)."
+        await recordGitActivity(.gitPush, "Pushed \(plan.sourceBranch)", details: "\(plan.remote)/\(plan.destinationBranch)")
+    }
+
+    private func recordGitActivity(_ kind: ActivityEntry.Kind, _ title: String, details: String? = nil) async {
+        do {
+            try await ActivityLog.shared.record(kind, title, location: status.root, details: details)
+        } catch {
+            errorMessage = "The Git operation succeeded, but its activity entry could not be saved: \(error.localizedDescription)"
+        }
     }
 
     private static func safeRemoteDisplay(_ value: String) -> String {
