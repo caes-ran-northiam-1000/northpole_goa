@@ -16,13 +16,53 @@ struct WorkflowLibraryView: View {
     @State private var notice: String?
     @State private var errorMessage: String?
     @State private var recentRuns: [WorkflowRunHistoryRecord] = []
+    @State private var recipeRevisions = WorkflowRecipeVersionStore.allRevisions()
+    @State private var disabledRecipeIDs = WorkflowRecipeLibraryStore.disabledRecipeIDs()
+    @State private var selectedHistoryRun: WorkflowRunHistoryRecord?
+    @State private var searchText = ""
 
     private var customRecipes: [WorkflowRecipe] {
         recipes.filter { !WorkflowRecipeCatalog.builtInIDs.contains($0.id) }
     }
 
+    private var filteredBuiltInRecipes: [WorkflowRecipe] {
+        WorkflowRecipeCatalog.builtIns.filter(matchesSearch)
+    }
+
+    private var filteredCustomRecipes: [WorkflowRecipe] {
+        customRecipes.filter(matchesSearch)
+    }
+
+    private func matchesSearch(_ recipe: WorkflowRecipe) -> Bool {
+        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return true }
+        let searchable = [
+            recipe.name,
+            recipe.summary,
+            recipe.impact.title,
+            recipe.targetFilter.title,
+            recipe.steps.map(\.command).joined(separator: " "),
+            recipe.inputs.map { "\($0.key) \($0.label)" }.joined(separator: " ")
+        ].joined(separator: " ")
+        return searchable.localizedCaseInsensitiveContains(query)
+    }
+
     private var selectedRecipe: WorkflowRecipe? {
         recipes.first { $0.id == selectedRecipeID }
+    }
+
+    private var selectedRecipeRevisions: [WorkflowRecipeRevision] {
+        recipeRevisions
+            .filter { $0.recipeID == selectedRecipeID }
+            .sorted { $0.version > $1.version }
+    }
+
+    private var selectedRecipeLatestRun: WorkflowRunHistoryRecord? {
+        recentRuns.first { $0.recipeID == selectedRecipeID }
+    }
+
+    private func isEnabled(_ recipe: WorkflowRecipe) -> Bool {
+        !disabledRecipeIDs.contains(recipe.id)
     }
 
     var body: some View {
@@ -72,18 +112,42 @@ struct WorkflowLibraryView: View {
                     .disabled(selectedRecipe == nil)
             }
             .font(.caption.weight(.medium))
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color.textSecondary)
+                TextField("Search workflows", text: $searchText)
+                    .textFieldStyle(.plain)
+                    .accessibilityIdentifier("northpole.workflowLibrary.search")
+                if !searchText.isEmpty {
+                    Button {
+                        searchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Clear workflow search")
+                }
+            }
+            .padding(9)
+            .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 5) {
-                    sectionLabel("BUILT IN")
-                    ForEach(WorkflowRecipeCatalog.builtIns) { recipe in
-                        recipeRow(recipe)
-                    }
-                    if !customRecipes.isEmpty {
-                        sectionLabel("YOUR RECIPES")
-                        ForEach(customRecipes) { recipe in
+                    if !filteredBuiltInRecipes.isEmpty {
+                        sectionLabel("BUILT IN")
+                        ForEach(filteredBuiltInRecipes) { recipe in
                             recipeRow(recipe)
                         }
+                    }
+                    if !filteredCustomRecipes.isEmpty {
+                        sectionLabel("YOUR RECIPES")
+                        ForEach(filteredCustomRecipes) { recipe in
+                            recipeRow(recipe)
+                        }
+                    }
+                    if filteredBuiltInRecipes.isEmpty && filteredCustomRecipes.isEmpty {
+                        ContentUnavailableView.search(text: searchText)
                     }
                 }
             }
@@ -118,7 +182,13 @@ struct WorkflowLibraryView: View {
                                     .foregroundStyle(Color.textSecondary)
                             }
                             Spacer()
-                            impactLabel(recipe.impact)
+                            VStack(alignment: .trailing, spacing: 6) {
+                                impactLabel(recipe.impact)
+                                Text(isEnabled(recipe) ? "ENABLED" : "DISABLED")
+                                    .font(.caption2.weight(.bold))
+                                    .tracking(0.5)
+                                    .foregroundStyle(isEnabled(recipe) ? Color.green : Color.secondary)
+                            }
                         }
                         Divider()
                         sectionHeading("Execution scope", subtitle: "Every target is listed in the review before any command runs.")
@@ -133,9 +203,68 @@ struct WorkflowLibraryView: View {
                                     .foregroundStyle(Color.textPrimary)
                             }
                         }
+                        if !recipe.inputs.isEmpty {
+                            sectionHeading("Named inputs", subtitle: "Values are passed to scripts as environment variables, never inserted into command text.")
+                            ForEach(recipe.inputs) { input in
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack {
+                                        Text(input.label).font(.callout.weight(.medium))
+                                        Spacer()
+                                        Text(input.isRequired ? "Required" : "Optional")
+                                            .font(.caption2).foregroundStyle(Color.textSecondary)
+                                    }
+                                    Text(input.environmentKey)
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(Color.themeAccent)
+                                    if !input.defaultValue.isEmpty {
+                                        Text("Default: " + input.defaultValue)
+                                            .font(.caption).foregroundStyle(Color.textSecondary)
+                                    }
+                                }
+                                .padding(9)
+                                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 8))
+                            }
+                        }
                         sectionHeading("Recipe steps", subtitle: "Steps run in order within each repository.")
                         ForEach(Array(recipe.steps.enumerated()), id: \.element.id) { index, step in
                             stepCard(step, index: index)
+                        }
+                        if !WorkflowRecipeCatalog.builtInIDs.contains(recipe.id) {
+                            sectionHeading("Version history", subtitle: "Previous saved definitions stay on this Mac. Restoring creates another version rather than erasing history.")
+                            if selectedRecipeRevisions.isEmpty {
+                                Text("A previous version will appear here after the next edit.")
+                                    .font(.caption).foregroundStyle(Color.textSecondary)
+                            } else {
+                                ForEach(selectedRecipeRevisions) { revision in
+                                    HStack(spacing: 10) {
+                                        VStack(alignment: .leading, spacing: 3) {
+                                            Text("Version \(revision.version)")
+                                                .font(.callout.weight(.semibold))
+                                            Text(revision.savedAt, style: .date)
+                                                .font(.caption2).foregroundStyle(Color.textSecondary)
+                                            Text(revision.recipe.summary)
+                                                .font(.caption).foregroundStyle(Color.textSecondary).lineLimit(2)
+                                        }
+                                        Spacer()
+                                        Button("Restore") { restore(revision) }
+                                            .buttonStyle(.bordered)
+                                    }
+                                    .padding(10)
+                                    .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                                }
+                            }
+                        }
+                        if let latestRun = selectedRecipeLatestRun {
+                            sectionHeading("Latest run", subtitle: latestRun.finishedAt.formatted(date: .abbreviated, time: .shortened))
+                            HStack(spacing: 12) {
+                                Label("\(latestRun.completedCount) completed", systemImage: "checkmark.circle")
+                                Label("\(latestRun.failedCount) failed", systemImage: "xmark.circle")
+                                Label("\(latestRun.blockedCount) blocked", systemImage: "exclamationmark.circle")
+                                Spacer()
+                                Button("Inspect") { selectedHistoryRun = latestRun }
+                                    .buttonStyle(.borderless)
+                            }
+                            .font(.caption)
                         }
                         if recipe.containsShellCommands {
                             Label("Shell commands are powerful. Their actual effects depend on the script and may include local writes or network activity.", systemImage: "exclamationmark.triangle")
@@ -172,7 +301,10 @@ struct WorkflowLibraryView: View {
                                 .foregroundStyle(Color.textSecondary)
                         } else {
                             ForEach(recentRuns.prefix(8)) { run in
-                                VStack(alignment: .leading, spacing: 6) {
+                                Button {
+                                    selectedHistoryRun = run
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 6) {
                                     HStack {
                                         Text(run.recipeName).font(.callout.weight(.semibold))
                                         Spacer()
@@ -207,8 +339,11 @@ struct WorkflowLibraryView: View {
                                             .font(.caption2).foregroundStyle(Color.textSecondary)
                                     }
                                 }
-                                .padding(11)
-                                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                                    .padding(11)
+                                    .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
                             }
                         }
                         HStack(spacing: 9) {
@@ -218,7 +353,11 @@ struct WorkflowLibraryView: View {
                                 Label("Preview targets", systemImage: "list.bullet.rectangle")
                             }
                             .buttonStyle(.borderedProminent)
-                            .disabled(repositories.isEmpty)
+                            .disabled(repositories.isEmpty || !isEnabled(recipe))
+                            Button(isEnabled(recipe) ? "Disable recipe" : "Enable recipe") {
+                                setEnabled(!isEnabled(recipe), for: recipe)
+                            }
+                            .buttonStyle(.bordered)
                             if WorkflowRecipeCatalog.builtInIDs.contains(recipe.id) {
                                 Button("Duplicate to customize") { duplicate(recipe) }
                                     .buttonStyle(.bordered)
@@ -243,6 +382,9 @@ struct WorkflowLibraryView: View {
                 ContentUnavailableView("Select a workflow", systemImage: "checklist", description: Text("Choose a built-in recipe or create one of your own."))
             }
         }
+        .sheet(item: $selectedHistoryRun) { run in
+            WorkflowRunHistoryDetailSheet(run: run)
+        }
     }
 
     private func recipeRow(_ recipe: WorkflowRecipe) -> some View {
@@ -260,7 +402,7 @@ struct WorkflowLibraryView: View {
                         .font(.callout.weight(selected ? .semibold : .medium))
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(1)
-                    Text("\(recipe.targetFilter.title) · \(recipe.impact.title)")
+                    Text("\(recipe.targetFilter.title) · \(recipe.impact.title)\(isEnabled(recipe) ? "" : " · Disabled")")
                         .font(.caption2)
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
@@ -349,6 +491,17 @@ struct WorkflowLibraryView: View {
         }
     }
 
+    private func setEnabled(_ enabled: Bool, for recipe: WorkflowRecipe) {
+        WorkflowRecipeLibraryStore.setEnabled(enabled, recipeID: recipe.id)
+        disabledRecipeIDs = WorkflowRecipeLibraryStore.disabledRecipeIDs()
+        notice = enabled ? "Recipe enabled." : "Recipe disabled. Disabled recipes cannot be previewed or run."
+    }
+
+    private func restore(_ revision: WorkflowRecipeRevision) {
+        saveRecipe(revision.recipe)
+        notice = "Restored version \(revision.version) as the current recipe. The version history remains intact."
+    }
+
     private func addRecipe() {
         let recipe = WorkflowRecipe(
             name: "New workflow",
@@ -377,28 +530,46 @@ struct WorkflowLibraryView: View {
     }
 
     private func saveRecipe(_ recipe: WorkflowRecipe) {
+        let previous = recipes.first(where: { $0.id == recipe.id })
         var updated = recipes.filter { $0.id != recipe.id }
         updated.append(recipe)
-        persist(updated)
+        guard persist(updated) else { return }
+
+        if let previous, previous != recipe,
+           !WorkflowRecipeCatalog.builtInIDs.contains(previous.id) {
+            do {
+                try WorkflowRecipeVersionStore.recordPrevious(previous)
+                recipeRevisions = WorkflowRecipeVersionStore.allRevisions()
+            } catch {
+                errorMessage = "The recipe was saved, but its previous version could not be archived: \(error.localizedDescription)"
+            }
+        }
         selectedRecipeID = recipe.id
         notice = "Recipe saved locally."
     }
 
     private func delete(_ recipe: WorkflowRecipe) {
-        persist(recipes.filter { $0.id != recipe.id })
+        guard persist(recipes.filter { $0.id != recipe.id }) else { return }
+        try? WorkflowRecipeVersionStore.remove(recipeID: recipe.id)
+        WorkflowRecipeLibraryStore.setEnabled(true, recipeID: recipe.id)
+        recipeRevisions = WorkflowRecipeVersionStore.allRevisions()
+        disabledRecipeIDs = WorkflowRecipeLibraryStore.disabledRecipeIDs()
         selectedRecipeID = WorkflowRecipeCatalog.workspaceAuditID
-        notice = "Recipe deleted."
+        notice = "Recipe and its local version history deleted."
     }
 
-    private func persist(_ updated: [WorkflowRecipe]) {
+    @discardableResult
+    private func persist(_ updated: [WorkflowRecipe]) -> Bool {
         let custom = updated.filter { !WorkflowRecipeCatalog.builtInIDs.contains($0.id) }
         do {
             try WorkflowRecipeLibraryStore.saveCustom(custom)
             recipes = WorkflowRecipeCatalog.builtIns + custom
             notice = nil
             errorMessage = nil
+            return true
         } catch {
             errorMessage = error.localizedDescription
+            return false
         }
     }
 
@@ -462,10 +633,8 @@ private struct WorkflowRecipeEditorSheet: View {
     @State private var targetFilter: WorkflowTargetFilter
     @State private var impact: WorkflowImpact
     @State private var preconditions: Set<WorkflowPrecondition>
-    @State private var command: String
-    @State private var timeoutSeconds: Int
-    @State private var continueOnFailure: Bool
-    @State private var idempotent: Bool
+    @State private var inputDefinitions: [WorkflowInputDefinition]
+    @State private var shellSteps: [WorkflowStep]
     @State private var maxConcurrency: Int
     @State private var validationError: String?
 
@@ -477,106 +646,252 @@ private struct WorkflowRecipeEditorSheet: View {
         _targetFilter = State(initialValue: recipe.targetFilter)
         _impact = State(initialValue: recipe.impact)
         _preconditions = State(initialValue: Set(recipe.preconditions))
-        let shell = recipe.steps.first { $0.kind == .shellCommand }
-        _command = State(initialValue: shell?.command ?? "")
-        _timeoutSeconds = State(initialValue: shell?.timeoutSeconds ?? 120)
-        _continueOnFailure = State(initialValue: shell?.continueOnFailure ?? false)
-        _idempotent = State(initialValue: shell?.idempotent ?? false)
+        _inputDefinitions = State(initialValue: recipe.inputs)
+        _shellSteps = State(initialValue: recipe.steps.filter { $0.kind == .shellCommand })
         _maxConcurrency = State(initialValue: recipe.maxConcurrency)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 15) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Edit workflow recipe").font(.system(size: 20, weight: .semibold))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Edit workflow recipe").font(.system(size: 20, weight: .semibold))
+                    Text("Build a reusable sequence. Each repository runs the ordered steps independently.")
+                        .font(.caption).foregroundStyle(Color.textSecondary)
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save recipe", action: save).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                Button("Save recipe", action: save)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
             }
-            Form {
-                TextField("Name", text: $name)
-                TextField("Description", text: $summary, axis: .vertical)
-                    .lineLimit(2...4)
-                Picker("Target repositories", selection: $targetFilter) {
-                    ForEach(WorkflowTargetFilter.allCases) { filter in
-                        Text(filter.title).tag(filter)
-                    }
-                }
-                Picker("Impact", selection: $impact) {
-                    ForEach(WorkflowImpact.allCases) { level in
-                        Text(level.title).tag(level)
-                    }
-                }
-                Stepper("Repository concurrency: \(maxConcurrency)", value: $maxConcurrency, in: 1...4)
-            }
-            Divider()
-            Text("Preconditions").font(.headline)
-            Text("Every selected requirement is checked again immediately before the workflow runs.")
-                .font(.caption).foregroundStyle(Color.textSecondary)
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
-                ForEach(WorkflowPrecondition.allCases) { requirement in
-                    Toggle(requirement.title, isOn: Binding(
-                        get: { preconditions.contains(requirement) },
-                        set: { enabled in
-                            if enabled { preconditions.insert(requirement) }
-                            else { preconditions.remove(requirement) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    GroupBox("Recipe") {
+                        VStack(spacing: 10) {
+                            TextField("Name", text: $name)
+                            TextField("Description", text: $summary, axis: .vertical)
+                                .lineLimit(2...4)
+                            Picker("Target repositories", selection: $targetFilter) {
+                                ForEach(WorkflowTargetFilter.allCases) { filter in
+                                    Text(filter.title).tag(filter)
+                                }
+                            }
+                            Picker("Declared impact", selection: $impact) {
+                                ForEach(WorkflowImpact.allCases) { level in
+                                    Text(level.title).tag(level)
+                                }
+                            }
+                            Stepper("Repository concurrency: \(maxConcurrency)", value: $maxConcurrency, in: 1...4)
                         }
-                    ))
-                    .font(.caption)
+                        .padding(.vertical, 5)
+                    }
+
+                    GroupBox("Preconditions") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Every selected requirement is checked again immediately before the first step.")
+                                .font(.caption).foregroundStyle(Color.textSecondary)
+                            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], alignment: .leading, spacing: 8) {
+                                ForEach(WorkflowPrecondition.allCases) { requirement in
+                                    Toggle(requirement.title, isOn: Binding(
+                                        get: { preconditions.contains(requirement) },
+                                        set: { enabled in
+                                            if enabled { preconditions.insert(requirement) }
+                                            else { preconditions.remove(requirement) }
+                                        }
+                                    ))
+                                    .font(.caption)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 5)
+                    }
+
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Named inputs").font(.headline)
+                                    Text("Scripts receive values as NORTHPOLE_INPUT_<KEY> environment variables.")
+                                        .font(.caption).foregroundStyle(Color.textSecondary)
+                                }
+                                Spacer()
+                                Button {
+                                    let number = inputDefinitions.count + 1
+                                    inputDefinitions.append(
+                                        WorkflowInputDefinition(key: "INPUT_\(number)", label: "Input \(number)")
+                                    )
+                                } label: {
+                                    Label("Add input", systemImage: "plus")
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(inputDefinitions.count >= 12)
+                            }
+                            if inputDefinitions.isEmpty {
+                                Text("No parameters defined. Add inputs to reuse the same recipe with different values.")
+                                    .font(.caption).foregroundStyle(Color.textSecondary)
+                            }
+                            ForEach(Array(inputDefinitions.enumerated()), id: \.element.id) { index, input in
+                                VStack(alignment: .leading, spacing: 7) {
+                                    HStack(spacing: 8) {
+                                        TextField("KEY", text: $inputDefinitions[index].key)
+                                            .textFieldStyle(.roundedBorder)
+                                            .frame(width: 145)
+                                        TextField("Display label", text: $inputDefinitions[index].label)
+                                            .textFieldStyle(.roundedBorder)
+                                        Toggle("Required", isOn: $inputDefinitions[index].isRequired)
+                                            .fixedSize()
+                                        Button(role: .destructive) {
+                                            inputDefinitions.remove(at: index)
+                                        } label: {
+                                            Image(systemName: "xmark.circle")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .help("Remove input")
+                                    }
+                                    TextField("Default value (optional)", text: $inputDefinitions[index].defaultValue)
+                                        .textFieldStyle(.roundedBorder)
+                                    Text("NORTHPOLE_INPUT_\(input.key.uppercased())")
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(Color.themeAccent)
+                                }
+                                .padding(9)
+                                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                            }
+                            Label("Do not store passwords or tokens as defaults. Per-run values are passed to the local process and can be exposed by the command itself.", systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(Color.orange)
+                        }
+                        .padding(.vertical, 5)
+                    } label: {
+                        Text("Inputs")
+                    }
+
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Ordered shell steps").font(.headline)
+                                    Text("Status inspection runs first and the result summary runs last.")
+                                        .font(.caption).foregroundStyle(Color.textSecondary)
+                                }
+                                Spacer()
+                                Button {
+                                    addShellStep()
+                                } label: {
+                                    Label("Add step", systemImage: "plus")
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(shellSteps.count >= 20)
+                            }
+                            if shellSteps.isEmpty {
+                                Label("No shell steps. This recipe will perform the built-in status and summary steps only.", systemImage: "checklist")
+                                    .font(.caption).foregroundStyle(Color.textSecondary)
+                            }
+                            ForEach(Array(shellSteps.enumerated()), id: \.element.id) { index, step in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    HStack(spacing: 8) {
+                                        Text("STEP \(index + 1)")
+                                            .font(.caption2.weight(.bold))
+                                            .tracking(0.6)
+                                            .foregroundStyle(Color.textSecondary)
+                                        TextField("Step title", text: $shellSteps[index].title)
+                                            .textFieldStyle(.roundedBorder)
+                                        Spacer(minLength: 0)
+                                        Button {
+                                            moveStep(from: index, offset: -1)
+                                        } label: {
+                                            Image(systemName: "arrow.up")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .disabled(index == 0)
+                                        .help("Move step up")
+                                        Button {
+                                            moveStep(from: index, offset: 1)
+                                        } label: {
+                                            Image(systemName: "arrow.down")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .disabled(index == shellSteps.count - 1)
+                                        .help("Move step down")
+                                        Button(role: .destructive) {
+                                            shellSteps.remove(at: index)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .help("Remove step")
+                                    }
+                                    TextEditor(text: $shellSteps[index].command)
+                                        .font(.system(.body, design: .monospaced))
+                                        .frame(minHeight: 100)
+                                        .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.outline))
+                                    HStack(spacing: 12) {
+                                        Stepper(
+                                            "Timeout: \(shellSteps[index].timeoutSeconds)s",
+                                            value: $shellSteps[index].timeoutSeconds,
+                                            in: 5...900,
+                                            step: 15
+                                        )
+                                        Spacer()
+                                        Toggle("Continue after failure", isOn: $shellSteps[index].continueOnFailure)
+                                        Toggle("Idempotent", isOn: $shellSteps[index].idempotent)
+                                    }
+                                    .font(.caption)
+                                    Text("A failed step may have partially changed repository state. Mark idempotent only when safely repeatable.")
+                                        .font(.caption2).foregroundStyle(Color.textSecondary)
+                                }
+                                .padding(11)
+                                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 10))
+                            }
+                        }
+                        .padding(.vertical, 5)
+                    } label: {
+                        Text("Execution steps")
+                    }
+
+                    Label("Shell commands are not sandboxed. Impact levels are declarations, not enforcement boundaries. Review commands and targets before every run.", systemImage: "exclamationmark.triangle")
+                        .font(.caption).foregroundStyle(Color.orange)
+                    if let validationError {
+                        Text(validationError).font(.caption).foregroundStyle(Color.red)
+                    }
                 }
-            }
-            Divider()
-            HStack {
-                Text("Shell command").font(.headline)
-                Spacer()
-                Text("Optional · runs from each repository root")
-                    .font(.caption).foregroundStyle(Color.textSecondary)
-            }
-            TextEditor(text: $command)
-                .font(.system(.body, design: .monospaced))
-                .frame(minHeight: 130)
-                .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.outline))
-            HStack {
-                Stepper("Timeout: \(timeoutSeconds)s", value: $timeoutSeconds, in: 5...900, step: 15)
-                Spacer()
-                Toggle("Continue after failure", isOn: $continueOnFailure)
-                Toggle("Idempotent step", isOn: $idempotent)
-            }
-            .font(.caption)
-            Label("Shell commands can modify files or contact remotes. The impact level is a declaration, not a sandbox; inspect the command and target list before every run.", systemImage: "exclamationmark.triangle")
-                .font(.caption)
-                .foregroundStyle(Color.orange)
-            if let validationError {
-                Text(validationError).font(.caption).foregroundStyle(Color.red)
+                .padding(.bottom, 12)
             }
         }
         .padding(22)
-        .frame(width: 760, height: 690)
+        .frame(width: 920, height: 820)
+    }
+
+    private func addShellStep() {
+        guard shellSteps.count < 20 else { return }
+        shellSteps.append(WorkflowStep(
+            kind: .shellCommand,
+            title: "Run command \(shellSteps.count + 1)",
+            command: "",
+            timeoutSeconds: 120
+        ))
+    }
+
+    private func moveStep(from index: Int, offset: Int) {
+        let destination = index + offset
+        guard shellSteps.indices.contains(index), shellSteps.indices.contains(destination) else { return }
+        shellSteps.swapAt(index, destination)
     }
 
     private func save() {
-        let trimmedCommand = command.trimmingCharacters(in: .whitespacesAndNewlines)
         var steps = [
             WorkflowStep(kind: .inspectStatus, title: "Inspect repository state", idempotent: true)
         ]
-        if !trimmedCommand.isEmpty {
-            steps.append(WorkflowStep(
-                kind: .shellCommand,
-                title: "Run reviewed command",
-                command: trimmedCommand,
-                timeoutSeconds: timeoutSeconds,
-                continueOnFailure: continueOnFailure,
-                idempotent: idempotent
-            ))
-        }
+        steps.append(contentsOf: shellSteps)
         steps.append(WorkflowStep(kind: .summary, title: "Summarize result", idempotent: true))
 
         var updated = recipe
         updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.summary = summary
         updated.targetFilter = targetFilter
-        updated.impact = trimmedCommand.isEmpty ? .readOnly : (impact == .readOnly ? .localMutation : impact)
+        updated.impact = shellSteps.isEmpty ? .readOnly : (impact == .readOnly ? .localMutation : impact)
         updated.preconditions = WorkflowPrecondition.allCases.filter { preconditions.contains($0) }
+        updated.inputs = inputDefinitions
         updated.steps = steps
         updated.maxConcurrency = maxConcurrency
 
@@ -591,7 +906,6 @@ private struct WorkflowRecipeEditorSheet: View {
 }
 
 @MainActor
-@MainActor
 private struct WorkflowPlanReviewSheet: View {
     let plan: WorkflowPlan
     let onRefresh: () async -> Void
@@ -603,6 +917,15 @@ private struct WorkflowPlanReviewSheet: View {
     @State private var progress: WorkflowProgressEvent?
     @State private var report: WorkflowExecutionReport?
     @State private var historyWarning: String?
+    @State private var inputValues: [String: String] = [:]
+
+    private var missingRequiredInputs: [WorkflowInputDefinition] {
+        plan.recipe.inputs.filter { input in
+            input.isRequired &&
+                (inputValues[input.key] ?? input.defaultValue)
+                    .trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -621,6 +944,42 @@ private struct WorkflowPlanReviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     planSummary
+                    if !plan.recipe.inputs.isEmpty {
+                        sectionTitle("Run inputs")
+                        Text("These values are passed as environment variables to the local shell command. They are not saved in the recipe or run history.")
+                            .font(.caption).foregroundStyle(Color.textSecondary)
+                        ForEach(plan.recipe.inputs) { input in
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(input.label).font(.callout.weight(.medium))
+                                    Spacer()
+                                    Text(input.isRequired ? "Required" : "Optional")
+                                        .font(.caption2).foregroundStyle(Color.textSecondary)
+                                }
+                                TextField(input.label, text: Binding(
+                                    get: { inputValues[input.key] ?? input.defaultValue },
+                                    set: { inputValues[input.key] = $0 }
+                                ))
+                                .textFieldStyle(.roundedBorder)
+                                .disabled(isRunning || report != nil)
+                                Text(input.environmentKey)
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .foregroundStyle(Color.themeAccent)
+                            }
+                            .padding(10)
+                            .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                        }
+                        if !missingRequiredInputs.isEmpty {
+                            Label(
+                                "Enter required values: " + missingRequiredInputs.map(\.label).joined(separator: ", "),
+                                systemImage: "exclamationmark.triangle"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(Color.orange)
+                        }
+                        Label("Do not enter passwords or access tokens. Shell commands can expose input values in their own output or process environment.", systemImage: "info.circle")
+                            .font(.caption2).foregroundStyle(Color.textSecondary)
+                    }
                     sectionTitle("Targets · \(plan.targets.count)")
                     if plan.targets.isEmpty {
                         Label("No repositories match this recipe and have a status snapshot.", systemImage: "info.circle")
@@ -657,6 +1016,15 @@ private struct WorkflowPlanReviewSheet: View {
                             Text("\(index + 1). \(step.title)").font(.callout.weight(.medium))
                             Text(step.kind.title).font(.caption2).foregroundStyle(Color.textSecondary)
                             if step.kind == .shellCommand {
+                                HStack(spacing: 12) {
+                                    Label("\(step.timeoutSeconds)s limit", systemImage: "timer")
+                                    Label(step.continueOnFailure ? "Continue on failure" : "Stop on failure",
+                                          systemImage: step.continueOnFailure ? "arrow.turn.down.right" : "stop.circle")
+                                    Label(step.idempotent ? "Idempotent" : "Not retry-safe",
+                                          systemImage: step.idempotent ? "arrow.clockwise.circle" : "exclamationmark.circle")
+                                }
+                                .font(.caption2)
+                                .foregroundStyle(Color.textSecondary)
                                 Text(step.command)
                                     .font(.system(.caption, design: .monospaced))
                                     .textSelection(.enabled)
@@ -695,7 +1063,7 @@ private struct WorkflowPlanReviewSheet: View {
                 } else if report == nil {
                     Button("Run reviewed plan", action: start)
                         .buttonStyle(.borderedProminent)
-                        .disabled(plan.targets.isEmpty)
+                        .disabled(plan.targets.isEmpty || !missingRequiredInputs.isEmpty)
                 } else {
                     Button("Run another preview") {
                         Task { await onRefresh(); dismiss() }
@@ -708,6 +1076,11 @@ private struct WorkflowPlanReviewSheet: View {
         .padding(22)
         .frame(minWidth: 820, minHeight: 700)
         .interactiveDismissDisabled(isRunning)
+        .onAppear(perform: loadInputDefaults)
+    }
+
+    private func loadInputDefaults() {
+        inputValues = Dictionary(uniqueKeysWithValues: plan.recipe.inputs.map { ($0.key, $0.defaultValue) })
     }
 
     private var impactBadge: some View {
@@ -769,8 +1142,15 @@ private struct WorkflowPlanReviewSheet: View {
                     Text(outcome.message).font(.caption).foregroundStyle(Color.textSecondary)
                     ForEach(outcome.steps) { step in
                         VStack(alignment: .leading, spacing: 3) {
-                            Label(step.title, systemImage: step.succeeded ? "checkmark" : "xmark")
-                                .font(.caption.weight(.medium))
+                            HStack {
+                                Label(step.title, systemImage: step.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(step.succeeded ? Color.green : Color.red)
+                                Spacer()
+                                Text(String(format: "%.2fs", step.duration))
+                                    .font(.caption2.monospacedDigit())
+                                    .foregroundStyle(Color.textSecondary)
+                            }
                             if !step.output.isEmpty {
                                 Text(step.output)
                                     .font(.system(.caption2, design: .monospaced))
@@ -782,7 +1162,7 @@ private struct WorkflowPlanReviewSheet: View {
                         }
                     }
                     if outcome.isRetryCandidate {
-                        Text("Failed steps are marked idempotent. Refresh and create a new preview before retrying; no mutation is replayed automatically.")
+                        Text("Every step in this recipe was marked idempotent. Recheck repository state and create a fresh preview before retrying; NorthPole never replays automatically.")
                             .font(.caption2).foregroundStyle(Color.textSecondary)
                     }
                 }
@@ -800,7 +1180,7 @@ private struct WorkflowPlanReviewSheet: View {
     }
 
     private func start() {
-        guard !isRunning, !plan.targets.isEmpty else { return }
+        guard !isRunning, !plan.targets.isEmpty, missingRequiredInputs.isEmpty else { return }
         isRunning = true
         progress = nil
         executionTask = Task {
@@ -809,6 +1189,7 @@ private struct WorkflowPlanReviewSheet: View {
             let result = await service.run(
                 plan: plan,
                 overridePath: UserDefaults.standard.string(forKey: "rbwm.gitPathOverride"),
+                inputs: inputValues,
                 onProgress: { event in
                     Task { @MainActor in self.progress = event }
                 }
@@ -837,6 +1218,123 @@ private struct WorkflowPlanReviewSheet: View {
             }
             await onRunFinished()
             await onRefresh()
+        }
+    }
+}
+
+
+@MainActor
+private struct WorkflowRunHistoryDetailSheet: View {
+    let run: WorkflowRunHistoryRecord
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var exportError: String?
+
+    private var summary: String {
+        [
+            run.recipeName,
+            run.finishedAt.formatted(date: .complete, time: .shortened),
+            "\(run.completedCount) completed · \(run.failedCount) failed · \(run.blockedCount) blocked · \(run.cancelledCount) cancelled",
+            "",
+            run.targets.map { "\($0.repositoryName) — \($0.state.rawValue): \($0.message)" }.joined(separator: "\n")
+        ].joined(separator: "\n")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 12) {
+                Image(systemName: "clock.arrow.circlepath")
+                    .font(.system(size: 25))
+                    .foregroundStyle(Color.themeAccent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(run.recipeName).font(.system(size: 21, weight: .semibold))
+                    Text(run.finishedAt.formatted(date: .complete, time: .shortened))
+                        .font(.caption).foregroundStyle(Color.textSecondary)
+                }
+                Spacer()
+                Button("Close") { dismiss() }
+                    .keyboardShortcut(.cancelAction)
+            }
+            HStack(spacing: 16) {
+                metric("Completed", run.completedCount, "checkmark.circle")
+                metric("Failed", run.failedCount, "xmark.circle")
+                metric("Blocked", run.blockedCount, "exclamationmark.circle")
+                metric("Cancelled", run.cancelledCount, "stop.circle")
+            }
+            Divider()
+            Text("Repository outcomes").font(.headline)
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(run.targets) { target in
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: target.state == .completed ? "checkmark.circle.fill" :
+                                    target.state == .failed ? "xmark.circle.fill" :
+                                    target.state == .cancelled ? "stop.circle" : "exclamationmark.circle")
+                                .foregroundStyle(target.state == .completed ? Color.green : Color.orange)
+                                .font(.system(size: 16))
+                                .frame(width: 20)
+                            VStack(alignment: .leading, spacing: 4) {
+                                HStack {
+                                    Text(target.repositoryName).font(.callout.weight(.semibold))
+                                    Spacer()
+                                    Text(target.state.rawValue.capitalized)
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(Color.textSecondary)
+                                }
+                                Text(target.message)
+                                    .font(.caption)
+                                    .foregroundStyle(Color.textSecondary)
+                                    .textSelection(.enabled)
+                            }
+                        }
+                        .padding(11)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
+                    }
+                }
+            }
+            if let exportError {
+                Text(exportError).font(.caption).foregroundStyle(Color.red)
+            }
+            HStack {
+                Button("Copy summary") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(summary, forType: .string)
+                }
+                .buttonStyle(.bordered)
+                Spacer()
+                Button("Export report") { exportReport() }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(22)
+        .frame(minWidth: 640, minHeight: 560)
+    }
+
+    private func metric(_ title: String, _ value: Int, _ symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: symbol).foregroundStyle(Color.themeAccent)
+            Text(value.formatted()).font(.system(size: 20, weight: .semibold)).monospacedDigit()
+            Text(title).font(.caption2).foregroundStyle(Color.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func exportReport() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "northpole-workflow-run-\(Int(run.finishedAt.timeIntervalSince1970)).json"
+        panel.title = "Export workflow report"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            encoder.dateEncodingStrategy = .iso8601
+            let data = try encoder.encode(run)
+            try data.write(to: url, options: .atomic)
+            exportError = nil
+        } catch {
+            exportError = "Could not export report: \(error.localizedDescription)"
         }
     }
 }

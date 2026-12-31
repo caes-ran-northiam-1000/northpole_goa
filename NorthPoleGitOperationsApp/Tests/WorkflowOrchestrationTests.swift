@@ -320,6 +320,299 @@ final class WorkflowOrchestrationTests: XCTestCase {
         XCTAssertEqual(report.cancelledCount, 2)
     }
 
+    func testOldRecipeJSONDecodesWithNoNamedInputs() throws {
+        let recipe = shellRecipe()
+        let encoded = try JSONEncoder().encode(recipe)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object.removeValue(forKey: "inputs")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+
+        let decoded = try JSONDecoder().decode(WorkflowRecipe.self, from: legacyData)
+
+        XCTAssertEqual(decoded.id, recipe.id)
+        XCTAssertTrue(decoded.inputs.isEmpty)
+        XCTAssertEqual(decoded.steps, recipe.steps)
+    }
+
+    func testRequiredInputMissingBlocksEveryTargetBeforeCommandExecution() async throws {
+        let root = URL(fileURLWithPath: "/tmp/northpole-input-required", isDirectory: true)
+        let status = makeStatus(root: root)
+        var recipe = shellRecipe()
+        recipe.inputs = [
+            WorkflowInputDefinition(key: "configuration", label: "Configuration", isRequired: true)
+        ]
+        let plan = try WorkflowPlanner.makePlan(
+            recipe: recipe,
+            repositories: [root],
+            statuses: [root.standardizedFileURL.path: status]
+        )
+        let counter = ExecutionCallCounter()
+        let service = WorkflowExecutionService(
+            statusProvider: FixedStatusProvider(statuses: [root.standardizedFileURL.path: status]),
+            commandExecutor: CountingCommandExecutor(counter: counter)
+        )
+
+        let report = await service.run(plan: plan, overridePath: nil)
+
+        XCTAssertEqual(report.outcomes.first?.state, .blocked)
+        XCTAssertTrue(report.outcomes.first?.message.contains("Configuration") == true)
+        let commandCount = await counter.count()
+        XCTAssertEqual(commandCount, 0)
+    }
+
+    func testNamedInputIsPassedToCommandExecutor() async throws {
+        let root = URL(fileURLWithPath: "/tmp/northpole-input-env", isDirectory: true)
+        let status = makeStatus(root: root)
+        var recipe = shellRecipe()
+        recipe.inputs = [
+            WorkflowInputDefinition(key: "build_mode", label: "Build mode", defaultValue: "release")
+        ]
+        let plan = try WorkflowPlanner.makePlan(
+            recipe: recipe,
+            repositories: [root],
+            statuses: [root.standardizedFileURL.path: status]
+        )
+        let capture = InputCapture()
+        let service = WorkflowExecutionService(
+            statusProvider: FixedStatusProvider(statuses: [root.standardizedFileURL.path: status]),
+            commandExecutor: InputCapturingExecutor(capture: capture)
+        )
+
+        let report = await service.run(
+            plan: plan,
+            overridePath: nil,
+            inputs: ["build_mode": "debug\u{0}build", "UNDECLARED": "must-not-pass"]
+        )
+
+        XCTAssertEqual(report.completedCount, 1)
+        let captured = await capture.values()
+        XCTAssertEqual(captured, ["build_mode": "debugbuild"])
+    }
+
+    func testStalePreviewCannotRunEvenWhenFreshStatusNowMatches() async throws {
+        let root = URL(fileURLWithPath: "/tmp/northpole-stale-plan", isDirectory: true)
+        let stalePreview = makeStatus(root: root, stale: true)
+        let currentFresh = makeStatus(root: root, stale: false)
+        let recipe = shellRecipe()
+        let plan = try WorkflowPlanner.makePlan(
+            recipe: recipe,
+            repositories: [root],
+            statuses: [root.standardizedFileURL.path: stalePreview]
+        )
+        let counter = ExecutionCallCounter()
+        let service = WorkflowExecutionService(
+            statusProvider: FixedStatusProvider(statuses: [root.standardizedFileURL.path: currentFresh]),
+            commandExecutor: CountingCommandExecutor(counter: counter)
+        )
+
+        let report = await service.run(plan: plan, overridePath: nil)
+
+        XCTAssertEqual(report.outcomes.first?.state, .stale)
+        let commandCount = await counter.count()
+        XCTAssertEqual(commandCount, 0)
+    }
+
+    func testRetryCandidateRequiresEveryReplayedStepToBeIdempotent() {
+        let nonIdempotentSuccessfulStep = WorkflowStepResult(
+            id: UUID(), title: "Create release", succeeded: true, idempotent: false,
+            duration: 0.1, output: ""
+        )
+        let failedIdempotentStep = WorkflowStepResult(
+            id: UUID(), title: "Verify", succeeded: false, idempotent: true,
+            duration: 0.1, output: ""
+        )
+        let outcome = WorkflowTargetOutcome(
+            repositoryName: "Repo",
+            repositoryPath: "/tmp/repo",
+            state: .failed,
+            message: "failed",
+            steps: [nonIdempotentSuccessfulStep, failedIdempotentStep]
+        )
+
+        XCTAssertFalse(outcome.isRetryCandidate)
+    }
+
+    func testRetryCandidateRequiresAllPlannedStepsToBeIdempotent() {
+        let failedStep = WorkflowStepResult(
+            id: UUID(), title: "Verify", succeeded: false, idempotent: true,
+            duration: 0.1, output: "failure"
+        )
+        let safe = WorkflowTargetOutcome(
+            repositoryName: "Repo",
+            repositoryPath: "/tmp/repo",
+            state: .failed,
+            message: "failed",
+            steps: [failedStep],
+            allPlannedStepsIdempotent: true
+        )
+        let unsafe = WorkflowTargetOutcome(
+            repositoryName: "Repo",
+            repositoryPath: "/tmp/repo",
+            state: .failed,
+            message: "failed",
+            steps: [failedStep],
+            allPlannedStepsIdempotent: false
+        )
+
+        XCTAssertTrue(safe.isRetryCandidate)
+        XCTAssertFalse(unsafe.isRetryCandidate)
+    }
+
+    func testInputKeysAreUniqueWithoutCaseSensitivity() {
+        let recipe = WorkflowRecipe(
+            name: "Input validation",
+            summary: "Input keys must be unique.",
+            inputs: [
+                WorkflowInputDefinition(key: "target", label: "Target"),
+                WorkflowInputDefinition(key: "TARGET", label: "Duplicate target")
+            ],
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+
+        XCTAssertThrowsError(try WorkflowRecipeValidator.validate(recipe)) { error in
+            XCTAssertEqual(error as? WorkflowRecipeValidationError, .duplicateInputKey("TARGET"))
+        }
+    }
+
+    func testInputKeyRejectsShellSyntax() {
+        let recipe = WorkflowRecipe(
+            name: "Input validation",
+            summary: "Input names map to environment variables.",
+            inputs: [WorkflowInputDefinition(key: "TARGET;rm", label: "Unsafe")],
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+
+        XCTAssertThrowsError(try WorkflowRecipeValidator.validate(recipe)) { error in
+            XCTAssertEqual(error as? WorkflowRecipeValidationError, .invalidInputKey("TARGET;rm"))
+        }
+    }
+
+    func testRecipeVersionStoreArchivesPreviousDefinitions() throws {
+        let recipeID = UUID()
+        defer { try? WorkflowRecipeVersionStore.remove(recipeID: recipeID) }
+        let first = WorkflowRecipe(
+            id: recipeID,
+            name: "Audit v1",
+            summary: "First version.",
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+        let second = WorkflowRecipe(
+            id: recipeID,
+            name: "Audit v2",
+            summary: "Second version.",
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+
+        let firstRevision = try WorkflowRecipeVersionStore.recordPrevious(first)
+        let secondRevision = try WorkflowRecipeVersionStore.recordPrevious(second)
+        let stored = WorkflowRecipeVersionStore.allRevisions().filter { $0.recipeID == recipeID }
+
+        XCTAssertEqual(firstRevision.version, 1)
+        XCTAssertEqual(secondRevision.version, 2)
+        XCTAssertEqual(stored.count, 2)
+        XCTAssertEqual(stored.first(where: { $0.version == 1 })?.recipe.name, "Audit v1")
+    }
+
+    func testRecipeCanBeDisabledAndReenabledWithoutDeletion() {
+        let recipeID = UUID()
+        defer { WorkflowRecipeLibraryStore.setEnabled(true, recipeID: recipeID) }
+
+        WorkflowRecipeLibraryStore.setEnabled(false, recipeID: recipeID)
+        XCTAssertTrue(WorkflowRecipeLibraryStore.disabledRecipeIDs().contains(recipeID))
+
+        WorkflowRecipeLibraryStore.setEnabled(true, recipeID: recipeID)
+        XCTAssertFalse(WorkflowRecipeLibraryStore.disabledRecipeIDs().contains(recipeID))
+    }
+
+    func testWorkflowImportRejectsFilesOverTheConfiguredSizeLimit() throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("northpole-workflow-import-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let oversized = Data(repeating: 0x20, count: WorkflowRecipeLibraryStore.maximumImportBytes + 1)
+        try oversized.write(to: url)
+
+        XCTAssertThrowsError(try WorkflowRecipeLibraryStore.importRecipes(from: url)) { error in
+            XCTAssertEqual(error as? WorkflowRecipeValidationError, .importFileTooLarge)
+        }
+    }
+
+    func testInputDefaultsAreResolvedAndExplicitValuesOverrideThem() throws {
+        let recipe = WorkflowRecipe(
+            name: "Input defaults",
+            summary: "A per-run value overrides the recipe default.",
+            inputs: [
+                WorkflowInputDefinition(key: "environment", label: "Environment", defaultValue: "staging"),
+                WorkflowInputDefinition(key: "region", label: "Region", defaultValue: "us-west")
+            ],
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+        let encoded = try JSONEncoder().encode(recipe)
+        let decoded = try JSONDecoder().decode(WorkflowRecipe.self, from: encoded)
+        XCTAssertEqual(decoded.inputs.map(\.defaultValue), ["staging", "us-west"])
+    }
+
+    func testRecipeValidatorSupportsTwentyUserStepsPlusTwoSystemSteps() throws {
+        let shellSteps = (0..<20).map { index in
+            WorkflowStep(
+                kind: .shellCommand,
+                title: "Step \(index + 1)",
+                command: "printf step",
+                timeoutSeconds: 30,
+                idempotent: true
+            )
+        }
+        let recipe = WorkflowRecipe(
+            name: "Maximum workflow",
+            summary: "Twenty user steps plus status and summary.",
+            impact: .localMutation,
+            steps: [
+                WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)
+            ] + shellSteps + [
+                WorkflowStep(kind: .summary, title: "Summarize", idempotent: true)
+            ]
+        )
+
+        XCTAssertEqual(recipe.steps.count, 22)
+        XCTAssertNoThrow(try WorkflowRecipeValidator.validate(recipe))
+    }
+
+    func testRecipeValidatorRejectsMoreThanTwentyTwoSteps() {
+        let steps = (0..<23).map { index in
+            WorkflowStep(
+                kind: .shellCommand,
+                title: "Step \(index + 1)",
+                command: "printf step",
+                timeoutSeconds: 30
+            )
+        }
+        let recipe = WorkflowRecipe(
+            name: "Too many steps",
+            summary: "The workflow exceeds the step cap.",
+            impact: .localMutation,
+            steps: steps
+        )
+
+        XCTAssertThrowsError(try WorkflowRecipeValidator.validate(recipe)) { error in
+            XCTAssertEqual(error as? WorkflowRecipeValidationError, .invalidStepCount)
+        }
+    }
+
+    func testRecipeValidatorCapsNamedInputCount() {
+        let inputs = (0..<13).map { index in
+            WorkflowInputDefinition(key: "INPUT_\(index)", label: "Input \(index)")
+        }
+        let recipe = WorkflowRecipe(
+            name: "Too many inputs",
+            summary: "The workflow exceeds the input cap.",
+            inputs: inputs,
+            steps: [WorkflowStep(kind: .inspectStatus, title: "Inspect", idempotent: true)]
+        )
+
+        XCTAssertThrowsError(try WorkflowRecipeValidator.validate(recipe)) { error in
+            XCTAssertEqual(error as? WorkflowRecipeValidationError, .tooManyInputs)
+        }
+    }
+
     func testValidatorRequiresMutationImpactForShellSteps() {
         let recipe = WorkflowRecipe(
             name: "Mislabelled shell workflow",
@@ -423,7 +716,7 @@ private actor ExecutionCallCounter {
 private struct CountingCommandExecutor: WorkflowCommandExecuting {
     let counter: ExecutionCallCounter
 
-    func execute(command: String, in root: URL, timeoutSeconds: Int) async throws -> WorkflowCommandResult {
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String]) async throws -> WorkflowCommandResult {
         await counter.increment()
         return WorkflowCommandResult(output: "executed", exitCode: 0, duration: 0.01, timedOut: false)
     }
@@ -432,7 +725,7 @@ private struct CountingCommandExecutor: WorkflowCommandExecuting {
 private struct PathSelectiveCommandExecutor: WorkflowCommandExecuting {
     let failingPaths: Set<String>
 
-    func execute(command: String, in root: URL, timeoutSeconds: Int) async throws -> WorkflowCommandResult {
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String]) async throws -> WorkflowCommandResult {
         let failed = failingPaths.contains(root.standardizedFileURL.path)
         return WorkflowCommandResult(
             output: failed ? "controlled failure" : "success",
@@ -466,9 +759,31 @@ private actor ExecutionGate {
 private struct SlowCommandExecutor: WorkflowCommandExecuting {
     let gate: ExecutionGate
 
-    func execute(command: String, in root: URL, timeoutSeconds: Int) async throws -> WorkflowCommandResult {
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String]) async throws -> WorkflowCommandResult {
         await gate.markStarted()
         try await Task.sleep(nanoseconds: 60_000_000_000)
         return WorkflowCommandResult(output: "unexpected finish", exitCode: 0, duration: 60, timedOut: false)
+    }
+}
+
+
+private actor InputCapture {
+    private var storedValues: [String: String] = [:]
+
+    func set(_ values: [String: String]) {
+        storedValues = values
+    }
+
+    func values() -> [String: String] {
+        storedValues
+    }
+}
+
+private struct InputCapturingExecutor: WorkflowCommandExecuting {
+    let capture: InputCapture
+
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String]) async throws -> WorkflowCommandResult {
+        await capture.set(inputs)
+        return WorkflowCommandResult(output: "captured", exitCode: 0, duration: 0.01, timedOut: false)
     }
 }

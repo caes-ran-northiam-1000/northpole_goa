@@ -132,6 +132,32 @@ struct WorkflowStep: Identifiable, Codable, Hashable, Sendable {
     }
 }
 
+struct WorkflowInputDefinition: Identifiable, Codable, Hashable, Sendable {
+    var id: UUID
+    var key: String
+    var label: String
+    var defaultValue: String
+    var isRequired: Bool
+
+    init(
+        id: UUID = UUID(),
+        key: String,
+        label: String,
+        defaultValue: String = "",
+        isRequired: Bool = false
+    ) {
+        self.id = id
+        self.key = key
+        self.label = label
+        self.defaultValue = defaultValue
+        self.isRequired = isRequired
+    }
+
+    var environmentKey: String {
+        "NORTHPOLE_INPUT_\(key.uppercased())"
+    }
+}
+
 struct WorkflowRecipe: Identifiable, Codable, Hashable, Sendable {
     var id: UUID
     var schemaVersion: Int
@@ -140,6 +166,7 @@ struct WorkflowRecipe: Identifiable, Codable, Hashable, Sendable {
     var targetFilter: WorkflowTargetFilter
     var impact: WorkflowImpact
     var preconditions: [WorkflowPrecondition]
+    var inputs: [WorkflowInputDefinition]
     var steps: [WorkflowStep]
     var maxConcurrency: Int
 
@@ -151,6 +178,7 @@ struct WorkflowRecipe: Identifiable, Codable, Hashable, Sendable {
         targetFilter: WorkflowTargetFilter = .all,
         impact: WorkflowImpact = .readOnly,
         preconditions: [WorkflowPrecondition] = [],
+        inputs: [WorkflowInputDefinition] = [],
         steps: [WorkflowStep],
         maxConcurrency: Int = 2
     ) {
@@ -161,12 +189,45 @@ struct WorkflowRecipe: Identifiable, Codable, Hashable, Sendable {
         self.targetFilter = targetFilter
         self.impact = impact
         self.preconditions = preconditions
+        self.inputs = inputs
         self.steps = steps
         self.maxConcurrency = maxConcurrency
     }
 
     var containsShellCommands: Bool {
         steps.contains { $0.kind == .shellCommand }
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, schemaVersion, name, summary, targetFilter, impact, preconditions, inputs, steps, maxConcurrency
+    }
+
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        id = try values.decode(UUID.self, forKey: .id)
+        schemaVersion = try values.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
+        name = try values.decode(String.self, forKey: .name)
+        summary = try values.decodeIfPresent(String.self, forKey: .summary) ?? ""
+        targetFilter = try values.decodeIfPresent(WorkflowTargetFilter.self, forKey: .targetFilter) ?? .all
+        impact = try values.decodeIfPresent(WorkflowImpact.self, forKey: .impact) ?? .readOnly
+        preconditions = try values.decodeIfPresent([WorkflowPrecondition].self, forKey: .preconditions) ?? []
+        inputs = try values.decodeIfPresent([WorkflowInputDefinition].self, forKey: .inputs) ?? []
+        steps = try values.decode([WorkflowStep].self, forKey: .steps)
+        maxConcurrency = try values.decodeIfPresent(Int.self, forKey: .maxConcurrency) ?? 2
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(id, forKey: .id)
+        try values.encode(schemaVersion, forKey: .schemaVersion)
+        try values.encode(name, forKey: .name)
+        try values.encode(summary, forKey: .summary)
+        try values.encode(targetFilter, forKey: .targetFilter)
+        try values.encode(impact, forKey: .impact)
+        try values.encode(preconditions, forKey: .preconditions)
+        try values.encode(inputs, forKey: .inputs)
+        try values.encode(steps, forKey: .steps)
+        try values.encode(maxConcurrency, forKey: .maxConcurrency)
     }
 }
 
@@ -184,6 +245,15 @@ enum WorkflowRecipeValidationError: Error, LocalizedError, Equatable {
     case invalidConcurrency
     case tooManyRecipes
     case shellStepRequiresMutationImpact
+    case tooManyInputs
+    case invalidInputKey(String)
+    case duplicateInputKey(String)
+    case emptyInputLabel
+    case inputLabelTooLong
+    case inputDefaultTooLong(String)
+    case importFileTooLarge
+    case recipeLibraryTooLarge
+    case versionHistoryTooLarge
 
     var errorDescription: String? {
         switch self {
@@ -191,7 +261,7 @@ enum WorkflowRecipeValidationError: Error, LocalizedError, Equatable {
         case .emptyName: "Give the workflow a name."
         case .nameTooLong: "Workflow names must be 64 characters or fewer."
         case .summaryTooLong: "Workflow descriptions must be 500 characters or fewer."
-        case .invalidStepCount: "A workflow must contain between 1 and 20 steps."
+        case .invalidStepCount: "A workflow must contain between 1 and 22 steps."
         case .emptyStepTitle: "Every workflow step needs a title."
         case .emptyCommand: "A shell step needs a command."
         case .commandTooLong: "Shell commands must be 20,000 characters or fewer."
@@ -200,6 +270,15 @@ enum WorkflowRecipeValidationError: Error, LocalizedError, Equatable {
         case .invalidConcurrency: "Repository concurrency must be between 1 and 4."
         case .tooManyRecipes: "A workflow library can contain at most 100 custom recipes."
         case .shellStepRequiresMutationImpact: "A recipe with shell commands cannot be labeled read-only."
+        case .tooManyInputs: "A workflow can define at most 12 named inputs."
+        case .invalidInputKey(let key): "Input key ‘\(key)’ must start with a letter and contain only letters, numbers or underscores."
+        case .duplicateInputKey(let key): "Input key ‘\(key)’ is duplicated."
+        case .emptyInputLabel: "Every workflow input needs a display label."
+        case .inputLabelTooLong: "Workflow input labels must be 80 characters or fewer."
+        case .inputDefaultTooLong(let key): "The default value for ‘\(key)’ exceeds 2,000 characters."
+        case .importFileTooLarge: "Workflow imports must be 2 MB or smaller."
+        case .recipeLibraryTooLarge: "The local workflow library exceeds its 10 MB storage limit. Remove unused recipes or shorten their commands."
+        case .versionHistoryTooLarge: "This recipe version could not be added because the local version history is full. Remove older versions or shorten the recipe."
         }
     }
 }
@@ -211,7 +290,7 @@ enum WorkflowRecipeValidator {
         guard !name.isEmpty else { throw WorkflowRecipeValidationError.emptyName }
         guard name.count <= 64 else { throw WorkflowRecipeValidationError.nameTooLong }
         guard recipe.summary.count <= 500 else { throw WorkflowRecipeValidationError.summaryTooLong }
-        guard (1...20).contains(recipe.steps.count) else { throw WorkflowRecipeValidationError.invalidStepCount }
+        guard (1...22).contains(recipe.steps.count) else { throw WorkflowRecipeValidationError.invalidStepCount }
         guard Set(recipe.steps.map(\.id)).count == recipe.steps.count else {
             throw WorkflowRecipeValidationError.duplicateStepID
         }
@@ -220,6 +299,29 @@ enum WorkflowRecipeValidator {
         }
         guard !recipe.containsShellCommands || recipe.impact != .readOnly else {
             throw WorkflowRecipeValidationError.shellStepRequiresMutationImpact
+        }
+
+        guard recipe.inputs.count <= 12 else {
+            throw WorkflowRecipeValidationError.tooManyInputs
+        }
+        var inputKeys = Set<String>()
+        for input in recipe.inputs {
+            guard input.key.range(of: "^[A-Za-z][A-Za-z0-9_]{0,31}$", options: .regularExpression) != nil else {
+                throw WorkflowRecipeValidationError.invalidInputKey(input.key)
+            }
+            let normalizedKey = input.key.lowercased()
+            guard inputKeys.insert(normalizedKey).inserted else {
+                throw WorkflowRecipeValidationError.duplicateInputKey(input.key)
+            }
+            guard !input.label.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                throw WorkflowRecipeValidationError.emptyInputLabel
+            }
+            guard input.label.count <= 80 else {
+                throw WorkflowRecipeValidationError.inputLabelTooLong
+            }
+            guard input.defaultValue.count <= 2_000 else {
+                throw WorkflowRecipeValidationError.inputDefaultTooLong(input.key)
+            }
         }
 
         for step in recipe.steps {
@@ -302,7 +404,10 @@ enum WorkflowRecipeCatalog {
 
 enum WorkflowRecipeLibraryStore {
     static let storageKey = "northpole.workflowRecipes.v1"
+    static let disabledStorageKey = "northpole.workflowDisabledRecipeIDs.v1"
     static let maximumRecipes = 100
+    static let maximumImportBytes = 2_000_000
+    static let maximumLibraryBytes = 10_000_000
 
     static func loadCustom() -> [WorkflowRecipe] {
         guard let data = UserDefaults.standard.data(forKey: storageKey),
@@ -318,11 +423,22 @@ enum WorkflowRecipeLibraryStore {
         }
         for recipe in recipes { try WorkflowRecipeValidator.validate(recipe) }
         let data = try JSONEncoder().encode(recipes)
+        guard data.count <= maximumLibraryBytes else {
+            throw WorkflowRecipeValidationError.recipeLibraryTooLarge
+        }
         UserDefaults.standard.set(data, forKey: storageKey)
     }
 
     static func importRecipes(from url: URL) throws -> [WorkflowRecipe] {
-        let data = try Data(contentsOf: url)
+        if let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+           let size = attributes[.size] as? NSNumber,
+           size.intValue > maximumImportBytes {
+            throw WorkflowRecipeValidationError.importFileTooLarge
+        }
+        let data = try Data(contentsOf: url, options: .mappedIfSafe)
+        guard data.count <= maximumImportBytes else {
+            throw WorkflowRecipeValidationError.importFileTooLarge
+        }
         let decoded = try JSONDecoder().decode([WorkflowRecipe].self, from: data)
         guard !decoded.isEmpty else {
             throw WorkflowRecipeValidationError.invalidStepCount
@@ -347,6 +463,85 @@ enum WorkflowRecipeLibraryStore {
         for recipe in recipes { try WorkflowRecipeValidator.validate(recipe) }
         let data = try JSONEncoder().encode(recipes)
         try data.write(to: url, options: .atomic)
+    }
+
+    static func disabledRecipeIDs() -> Set<UUID> {
+        guard let data = UserDefaults.standard.data(forKey: disabledStorageKey),
+              let ids = try? JSONDecoder().decode([UUID].self, from: data) else {
+            return []
+        }
+        return Set(ids)
+    }
+
+    static func setEnabled(_ enabled: Bool, recipeID: UUID) {
+        var ids = disabledRecipeIDs()
+        if enabled { ids.remove(recipeID) }
+        else { ids.insert(recipeID) }
+        if let data = try? JSONEncoder().encode(Array(ids)) {
+            UserDefaults.standard.set(data, forKey: disabledStorageKey)
+        }
+    }
+}
+
+struct WorkflowRecipeRevision: Codable, Equatable, Identifiable, Sendable {
+    let id: UUID
+    let recipeID: UUID
+    let version: Int
+    let savedAt: Date
+    let recipe: WorkflowRecipe
+}
+
+enum WorkflowRecipeVersionStore {
+    static let storageKey = "northpole.workflowRecipeVersions.v1"
+    static let maximumPerRecipe = 20
+    static let maximumTotal = 500
+    static let maximumEncodedBytes = 5_000_000
+
+    static func allRevisions() -> [WorkflowRecipeRevision] {
+        guard let data = UserDefaults.standard.data(forKey: storageKey),
+              let revisions = try? JSONDecoder().decode([WorkflowRecipeRevision].self, from: data) else {
+            return []
+        }
+        return revisions.sorted { $0.savedAt > $1.savedAt }
+    }
+
+    @discardableResult
+    static func recordPrevious(_ recipe: WorkflowRecipe) throws -> WorkflowRecipeRevision {
+        var revisions = allRevisions()
+        let nextVersion = (revisions.filter { $0.recipeID == recipe.id }.map(\.version).max() ?? 0) + 1
+        let revision = WorkflowRecipeRevision(
+            id: UUID(),
+            recipeID: recipe.id,
+            version: nextVersion,
+            savedAt: Date(),
+            recipe: recipe
+        )
+        revisions.append(revision)
+        let perRecipe = revisions
+            .filter { $0.recipeID == recipe.id }
+            .sorted { $0.version > $1.version }
+        let keepIDs = Set(perRecipe.prefix(maximumPerRecipe).map(\.id))
+        revisions = revisions.filter { $0.recipeID != recipe.id || keepIDs.contains($0.id) }
+        revisions.sort { $0.savedAt > $1.savedAt }
+        if revisions.count > maximumTotal {
+            revisions.removeLast(revisions.count - maximumTotal)
+        }
+        var data = try JSONEncoder().encode(revisions)
+        while data.count > maximumEncodedBytes, revisions.count > 1 {
+            revisions.removeLast()
+            data = try JSONEncoder().encode(revisions)
+        }
+        guard data.count <= maximumEncodedBytes else {
+            throw WorkflowRecipeValidationError.versionHistoryTooLarge
+        }
+        UserDefaults.standard.set(data, forKey: storageKey)
+        return revision
+    }
+
+    static func remove(recipeID: UUID) throws {
+        let updated = allRevisions().filter { $0.recipeID != recipeID }
+        let data = try JSONEncoder().encode(updated)
+        UserDefaults.standard.set(data, forKey: storageKey)
     }
 }
 
@@ -528,7 +723,7 @@ struct WorkflowCommandResult: Sendable {
 }
 
 protocol WorkflowCommandExecuting: Sendable {
-    func execute(command: String, in root: URL, timeoutSeconds: Int) async throws -> WorkflowCommandResult
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String]) async throws -> WorkflowCommandResult
 }
 
 private final class WorkflowTimeoutFlag: @unchecked Sendable {
@@ -551,7 +746,7 @@ private final class WorkflowTimeoutFlag: @unchecked Sendable {
 struct ShellWorkflowCommandExecutor: WorkflowCommandExecuting {
     static let maximumOutputBytes = 32_000
 
-    func execute(command: String, in root: URL, timeoutSeconds: Int) async throws -> WorkflowCommandResult {
+    func execute(command: String, in root: URL, timeoutSeconds: Int, inputs: [String: String] = [:]) async throws -> WorkflowCommandResult {
         try await Task.detached(priority: .userInitiated) {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/zsh")
@@ -560,6 +755,12 @@ struct ShellWorkflowCommandExecutor: WorkflowCommandExecuting {
             var environment = ProcessInfo.processInfo.environment
             environment["GIT_TERMINAL_PROMPT"] = "0"
             environment["NORTHPOLE_WORKFLOW_ROOT"] = root.standardizedFileURL.path
+            for key in Array(environment.keys) where key.hasPrefix("NORTHPOLE_INPUT_") {
+                environment.removeValue(forKey: key)
+            }
+            for (key, value) in inputs where key.range(of: "^[A-Za-z][A-Za-z0-9_]{0,31}$", options: .regularExpression) != nil {
+                environment["NORTHPOLE_INPUT_\(key.uppercased())"] = String(value.filter { $0 != "\0" }.prefix(2_000))
+            }
             process.environment = environment
 
             let pipe = Pipe()
@@ -628,10 +829,31 @@ struct WorkflowTargetOutcome: Identifiable, Sendable {
     let state: WorkflowTargetExecutionState
     let message: String
     let steps: [WorkflowStepResult]
+    let allPlannedStepsIdempotent: Bool
+
+    init(
+        repositoryName: String,
+        repositoryPath: String,
+        state: WorkflowTargetExecutionState,
+        message: String,
+        steps: [WorkflowStepResult],
+        allPlannedStepsIdempotent: Bool = false
+    ) {
+        self.repositoryName = repositoryName
+        self.repositoryPath = repositoryPath
+        self.state = state
+        self.message = message
+        self.steps = steps
+        self.allPlannedStepsIdempotent = allPlannedStepsIdempotent
+    }
 
     var id: String { repositoryPath }
     var isRetryCandidate: Bool {
-        state == .failed && !steps.isEmpty && steps.filter { !$0.succeeded }.allSatisfy(\.idempotent)
+        state == .failed
+            && !steps.isEmpty
+            && steps.contains(where: { !$0.succeeded })
+            && allPlannedStepsIdempotent
+            && steps.allSatisfy(\.idempotent)
     }
 }
 
@@ -667,8 +889,27 @@ struct WorkflowExecutionService: Sendable {
     func run(
         plan: WorkflowPlan,
         overridePath: String?,
+        inputs: [String: String] = [:],
         onProgress: @escaping @Sendable (WorkflowProgressEvent) -> Void = { _ in }
     ) async -> WorkflowExecutionReport {
+        let resolvedInputs = Dictionary(uniqueKeysWithValues: plan.recipe.inputs.map { definition in
+            (definition.key, String((inputs[definition.key] ?? definition.defaultValue).filter { $0 != "\0" }.prefix(2_000)))
+        })
+        let missingInputs = plan.recipe.inputs
+            .filter { $0.isRequired && (resolvedInputs[$0.key] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map(\.label)
+        if !missingInputs.isEmpty {
+            let blocked = plan.targets.map { target in
+                WorkflowTargetOutcome(
+                    repositoryName: target.name,
+                    repositoryPath: target.id,
+                    state: .blocked,
+                    message: "Required inputs are missing: \(missingInputs.joined(separator: ", ")).",
+                    steps: []
+                )
+            }
+            return WorkflowExecutionReport(outcomes: blocked, wasCancelled: false)
+        }
         var outcomes: [WorkflowTargetOutcome] = []
         await withTaskGroup(of: WorkflowTargetOutcome.self) { group in
             let initialCount = min(plan.maxConcurrency, plan.targets.count)
@@ -681,7 +922,8 @@ struct WorkflowExecutionService: Sendable {
                             recipe: plan.recipe,
                             overridePath: overridePath,
                             statusProvider: statusProvider,
-                            commandExecutor: commandExecutor
+                            commandExecutor: commandExecutor,
+                            inputs: resolvedInputs
                         )
                     }
                 }
@@ -704,7 +946,8 @@ struct WorkflowExecutionService: Sendable {
                             recipe: plan.recipe,
                             overridePath: overridePath,
                             statusProvider: statusProvider,
-                            commandExecutor: commandExecutor
+                            commandExecutor: commandExecutor,
+                            inputs: resolvedInputs
                         )
                     }
                 }
@@ -732,7 +975,8 @@ struct WorkflowExecutionService: Sendable {
         recipe: WorkflowRecipe,
         overridePath: String?,
         statusProvider: any WorkflowStatusProviding,
-        commandExecutor: any WorkflowCommandExecuting
+        commandExecutor: any WorkflowCommandExecuting,
+        inputs: [String: String]
     ) async -> WorkflowTargetOutcome {
         let path = target.root.standardizedFileURL.path
         if Task.isCancelled {
@@ -757,6 +1001,12 @@ struct WorkflowExecutionService: Sendable {
             )
         }
 
+        guard !target.snapshotWasStale else {
+            return WorkflowTargetOutcome(
+                repositoryName: target.name, repositoryPath: path, state: .stale,
+                message: "The reviewed preview used a stale snapshot. Refresh and create a new plan before running.", steps: []
+            )
+        }
         guard !status.snapshotIsStale else {
             return WorkflowTargetOutcome(
                 repositoryName: target.name, repositoryPath: path, state: .blocked,
@@ -804,7 +1054,8 @@ struct WorkflowExecutionService: Sendable {
                     let result = try await commandExecutor.execute(
                         command: step.command,
                         in: target.root,
-                        timeoutSeconds: step.timeoutSeconds
+                        timeoutSeconds: step.timeoutSeconds,
+                        inputs: inputs
                     )
                     output = result.output
                     duration = result.duration
@@ -848,7 +1099,8 @@ struct WorkflowExecutionService: Sendable {
             repositoryPath: path,
             state: hasFailure ? .failed : .completed,
             message: hasFailure ? "One or more steps failed." : "All planned steps completed.",
-            steps: results
+            steps: results,
+            allPlannedStepsIdempotent: recipe.steps.allSatisfy(\.idempotent)
         )
     }
 
