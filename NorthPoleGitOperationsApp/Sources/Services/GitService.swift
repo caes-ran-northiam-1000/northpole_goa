@@ -41,6 +41,80 @@ struct GitService: Sendable {
         try await runGit(["add", "--all"], in: root, overridePath: overridePath)
     }
 
+    /// Applies a selected, pre-reviewed file patch to the Git index without touching
+    /// the working tree. A preflight check keeps stale patches from partially applying.
+    func applyPatchToIndex(
+        _ patch: String,
+        reverse: Bool = false,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        guard patch.utf8.count <= 8_000_000,
+              patch.contains("diff --git "),
+              patch.contains("@@ ") else {
+            throw GitServiceError.commandFailed("The selected diff does not contain an applicable text patch.")
+        }
+
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("NorthPoleGitPatch-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: temporaryDirectory,
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let patchURL = temporaryDirectory.appendingPathComponent("selected.patch")
+        try Data(patch.utf8).write(to: patchURL, options: .atomic)
+
+        var arguments = ["apply", "--cached", "--recount", "--whitespace=nowarn"]
+        if reverse { arguments.append("--reverse") }
+        arguments.append("--check")
+        arguments.append(patchURL.path)
+        try await runGit(arguments, in: root, overridePath: overridePath)
+
+        arguments.removeLast()
+        arguments.removeLast()
+        arguments.append(patchURL.path)
+        try await runGit(arguments, in: root, overridePath: overridePath)
+    }
+
+    func conflictStageContent(
+        _ stage: Int,
+        relativePath: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async -> String? {
+        guard (1...3).contains(stage), !relativePath.isEmpty else { return nil }
+        return try? await runGitOutput(
+            ["show", ":\(stage):\(relativePath)"],
+            in: root,
+            overridePath: overridePath
+        )
+    }
+
+    func resolveConflict(
+        _ relativePath: String,
+        using side: GitConflictSide,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        let selector = side == .ours ? "--ours" : "--theirs"
+        try await runGit(["checkout", selector, "--", relativePath], in: root, overridePath: overridePath)
+        try await runGit(["add", "--", relativePath], in: root, overridePath: overridePath)
+    }
+
+    func markConflictResolved(
+        _ relativePath: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        try await runGit(["add", "--", relativePath], in: root, overridePath: overridePath)
+    }
+
+    func abortMerge(in root: URL, overridePath: String? = nil) async throws {
+        try await runGit(["merge", "--abort"], in: root, overridePath: overridePath)
+    }
+
     func discardTrackedChanges(_ relativePath: String, in root: URL, overridePath: String? = nil) async throws {
         try await runGit(["restore", "--worktree", "--", relativePath], in: root, overridePath: overridePath)
     }
@@ -175,6 +249,72 @@ struct GitService: Sendable {
             throw GitServiceError.commandFailed("Git returned an invalid local-branch comparison.")
         }
         return GitBranchComparison(branchName: other.name, ahead: counts[0], behind: counts[1])
+    }
+
+    func compareBranchDetails(
+        _ base: GitBranch,
+        to compare: GitBranch,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws -> GitBranchComparisonDetails {
+        guard base.fullName != compare.fullName else {
+            throw GitServiceError.commandFailed("Choose two different branches to compare.")
+        }
+        let range = "\(base.fullName)...\(compare.fullName)"
+        let countsOutput = try await runGitOutput(
+            ["rev-list", "--left-right", "--count", range],
+            in: root,
+            overridePath: overridePath
+        )
+        let counts = countsOutput.split(whereSeparator: \.isWhitespace).compactMap { Int($0) }
+        guard counts.count == 2 else {
+            throw GitServiceError.commandFailed("Git returned an invalid branch comparison.")
+        }
+
+        let filesOutput = try await runGitOutput(
+            ["diff", "--name-only", "-z", range, "--"],
+            in: root,
+            overridePath: overridePath
+        )
+        let files = filesOutput
+            .split(separator: "\\0", omittingEmptySubsequences: true)
+            .map(String.init)
+        let summary = try await runGitOutput(
+            ["diff", "--shortstat", range, "--"],
+            in: root,
+            overridePath: overridePath
+        ).trimmingCharacters(in: .whitespacesAndNewlines)
+        let commits = try await commitHistory(
+            in: root,
+            limit: 16,
+            skip: 0,
+            overridePath: overridePath,
+            revision: "\(base.fullName)..\(compare.fullName)"
+        )
+
+        return GitBranchComparisonDetails(
+            baseName: base.name,
+            compareName: compare.name,
+            baseOnlyCommitCount: counts[0],
+            compareOnlyCommitCount: counts[1],
+            changedFiles: files,
+            compareCommits: commits,
+            summary: summary
+        )
+    }
+
+    func branchComparisonDiff(
+        base: GitBranch,
+        compare: GitBranch,
+        filePath: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws -> String {
+        try await runGitOutput(
+            ["diff", "--no-color", "--no-ext-diff", "--", "\(base.fullName)...\(compare.fullName)", filePath],
+            in: root,
+            overridePath: overridePath
+        )
     }
 
     static func parseBranches(_ output: String) -> [GitBranch] {
@@ -431,6 +571,22 @@ struct GitService: Sendable {
         try await runGit(["commit", "-m", trimmed], in: root, overridePath: overridePath)
     }
 
+    func commit(
+        subject: String,
+        body: String,
+        in root: URL,
+        overridePath: String? = nil
+    ) async throws {
+        let normalizedSubject = subject.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedBody = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalizedSubject.isEmpty else { throw GitServiceError.emptyCommitMessage }
+        var arguments = ["commit", "-m", normalizedSubject]
+        if !normalizedBody.isEmpty {
+            arguments.append(contentsOf: ["-m", normalizedBody])
+        }
+        try await runGit(arguments, in: root, overridePath: overridePath)
+    }
+
     func pullFastForward(in root: URL, overridePath: String? = nil) async throws {
         try await runGit(
             ["pull", "--ff-only"],
@@ -553,7 +709,7 @@ struct GitService: Sendable {
         switch command {
         case "add", "rm", "mv", "commit", "merge", "rebase", "cherry-pick",
              "revert", "reset", "restore", "switch", "checkout", "fetch",
-             "pull", "push", "stash", "update-ref", "clean":
+             "pull", "push", "stash", "update-ref", "clean", "apply":
             return true
         case "branch":
             let readOnly = options.contains(where: {
