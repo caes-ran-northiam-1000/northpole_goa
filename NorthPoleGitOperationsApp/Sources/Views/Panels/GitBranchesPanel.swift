@@ -1,6 +1,12 @@
 import AppKit
 import SwiftUI
 
+private struct GitBranchComparisonTarget: Identifiable {
+    let base: GitBranch
+    let compare: GitBranch
+    var id: String { "\(base.fullName)::\(compare.fullName)" }
+}
+
 // swiftlint:disable:next type_body_length
 struct GitBranchesPanel: View {
     let status: GitStatus
@@ -23,6 +29,7 @@ struct GitBranchesPanel: View {
     @State private var comparisonErrors: [String: String] = [:]
     @State private var loadingComparisonIDs: Set<String> = []
     @State private var comparisonRequestIDs: [String: UUID] = [:]
+    @State private var comparisonTarget: GitBranchComparisonTarget?
     @State private var worktrees: [GitWorktree] = []
     @State private var worktreePath = ""
     @State private var worktreeBranch = ""
@@ -145,6 +152,14 @@ struct GitBranchesPanel: View {
         }
         .onChange(of: status.root.standardizedFileURL.path) { _, _ in
             invalidateGitHubStatusRequest()
+        }
+        .sheet(item: $comparisonTarget) { target in
+            GitBranchComparisonSheet(
+                base: target.base,
+                compare: target.compare,
+                root: status.root,
+                gitOverridePath: gitOverridePath
+            )
         }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
@@ -614,16 +629,26 @@ struct GitBranchesPanel: View {
                     .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(comparisonsByBranch[branch.id] ?? []) { comparison in
-                    HStack(spacing: 6) {
-                        Text("vs \(comparison.branchName)")
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Spacer(minLength: 2)
-                        Text("↑\(comparison.ahead) ahead · ↓\(comparison.behind) behind")
-                            .monospacedDigit()
+                    Button {
+                        guard let other = localBranches.first(where: { $0.name == comparison.branchName }) else { return }
+                        comparisonTarget = GitBranchComparisonTarget(base: branch, compare: other)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Text("Review vs \(comparison.branchName)")
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 2)
+                            Text("↑\(comparison.ahead) · ↓\(comparison.behind)")
+                                .monospacedDigit()
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 9, weight: .semibold))
+                        }
+                        .rbwmFont(size: 11)
+                        .foregroundStyle(Color.textSecondary)
+                        .contentShape(Rectangle())
                     }
-                    .rbwmFont(size: 11)
-                    .foregroundStyle(Color.textSecondary)
+                    .buttonStyle(.plain)
+                    .help("Inspect commits and file differences between these branches")
                 }
             }
         }
