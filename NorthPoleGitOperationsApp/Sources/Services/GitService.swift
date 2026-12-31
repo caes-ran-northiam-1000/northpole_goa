@@ -111,8 +111,30 @@ struct GitService: Sendable {
         try await runGit(["add", "--", relativePath], in: root, overridePath: overridePath)
     }
 
-    func abortMerge(in root: URL, overridePath: String? = nil) async throws {
-        try await runGit(["merge", "--abort"], in: root, overridePath: overridePath)
+    /// Abort whichever sequenced Git operation owns the current unmerged index.
+    func abortConflictedOperation(in root: URL, overridePath: String? = nil) async throws {
+        let operations: [(marker: String, arguments: [String])] = [
+            ("rebase-merge", ["rebase", "--abort"]),
+            ("rebase-apply", ["rebase", "--abort"]),
+            ("CHERRY_PICK_HEAD", ["cherry-pick", "--abort"]),
+            ("REVERT_HEAD", ["revert", "--abort"]),
+            ("MERGE_HEAD", ["merge", "--abort"])
+        ]
+
+        for operation in operations {
+            guard let markerPath = try? await runGitOutput(
+                ["rev-parse", "--path-format=absolute", "--git-path", operation.marker],
+                in: root,
+                overridePath: overridePath
+            ).trimmingCharacters(in: .whitespacesAndNewlines),
+            !markerPath.isEmpty,
+            FileManager.default.fileExists(atPath: markerPath) else { continue }
+
+            try await runGit(operation.arguments, in: root, overridePath: overridePath)
+            return
+        }
+
+        throw GitServiceError.commandFailed("No merge, rebase, cherry-pick or revert operation is currently in progress.")
     }
 
     func discardTrackedChanges(_ relativePath: String, in root: URL, overridePath: String? = nil) async throws {
