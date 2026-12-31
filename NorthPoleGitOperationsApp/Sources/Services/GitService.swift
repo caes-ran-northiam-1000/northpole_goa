@@ -70,7 +70,8 @@ struct GitService: Sendable {
         in root: URL,
         limit: Int = 20,
         skip: Int = 0,
-        overridePath: String? = nil
+        overridePath: String? = nil,
+        revision: String = "HEAD"
     ) async throws -> [GitCommit] {
         let output = try await runGitOutput(
             [
@@ -79,7 +80,8 @@ struct GitService: Sendable {
                 "--skip=\(skip)",
                 "-z",
                 "--format=%H%x00%h%x00%an%x00%ae%x00%aI%x00%s%x00%b",
-                "HEAD"
+                revision,
+                "--"
             ],
             in: root,
             overridePath: overridePath

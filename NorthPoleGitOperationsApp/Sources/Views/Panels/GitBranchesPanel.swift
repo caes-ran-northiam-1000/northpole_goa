@@ -517,6 +517,7 @@ struct GitBranchesPanel: View {
                 } label: {
                     Label("Publish", systemImage: "arrow.up")
                 }
+                .menuIndicator(.hidden)
                 .menuStyle(.borderlessButton)
             }
         }
@@ -775,6 +776,7 @@ struct GitBranchesPanel: View {
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
+        .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .accessibilityLabel("Remote actions for \(branch.name)")
     }
@@ -793,6 +795,7 @@ struct GitBranchesPanel: View {
                 .frame(width: 24, height: 24)
                 .contentShape(Rectangle())
         }
+        .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .accessibilityLabel("Actions for \(branch.name)")
     }
@@ -857,6 +860,7 @@ struct GitBranchesPanel: View {
                     .disabled(isWorking)
                 }
             }
+            .menuIndicator(.hidden)
         }
     }
 

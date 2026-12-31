@@ -96,6 +96,7 @@ struct FileItemContextMenu: View {
                     onAction(item, .clearFinderTags)
                 }
             }
+            .menuIndicator(.hidden)
         }
 
         Section("More") {
@@ -113,6 +114,7 @@ struct FileItemContextMenu: View {
                             }
                         }
                     }
+                    .menuIndicator(.hidden)
                 }
             }
         }
@@ -191,5 +193,6 @@ struct FolderColorMenu: View {
         } label: {
             Label("Folder Color", systemImage: "paintpalette")
         }
+        .menuIndicator(.hidden)
     }
 }

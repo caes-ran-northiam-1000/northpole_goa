@@ -98,14 +98,12 @@ struct GitPanel: View {
                                         .rbwmFont(size: 15, weight: .semibold)
                                         .lineLimit(1)
                                     Spacer(minLength: 0)
-                                    Image(systemName: "chevron.down")
-                                        .font(.system(size: 10, weight: .semibold))
-                                        .foregroundStyle(Color.themeAccent)
                                 }
                                 .padding(.horizontal, 10)
                                 .frame(height: 34)
                                 .background(Color.searchAddressBackground, in: Capsule())
                             }
+                            .menuIndicator(.hidden)
                             .menuStyle(.borderlessButton)
                             .accessibilityLabel("Local branches")
                             .accessibilityIdentifier("git.branch.selector")
@@ -253,6 +251,7 @@ struct GitPanel: View {
                                             } label: {
                                                 Image(systemName: "ellipsis.circle")
                                             }
+                                            .menuIndicator(.hidden)
                                             .menuStyle(.borderlessButton)
                                             .accessibilityLabel("Actions for \(entry.path)")
                                         }
@@ -331,6 +330,7 @@ struct GitPanel: View {
                                             )
                                         }
                                     }
+                                    .menuIndicator(.hidden)
                                     .accessibilityIdentifier("git.publishBranch")
                                     .frame(maxWidth: .infinity, alignment: .leading)
                                 }
@@ -512,11 +512,15 @@ struct GitPanel: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.85)
                         .frame(maxWidth: .infinity, minHeight: 32)
-                        .foregroundStyle(selectedSection == section ? Color.white : Color.textPrimary)
+                        .foregroundStyle(selectedSection == section ? Color.themeAccent : Color.textSecondary)
                         .background(
-                            selectedSection == section ? Color.themeAccent : Color.primary.opacity(0.06),
+                            selectedSection == section ? Color.cardSelected : Color.searchAddressBackground,
                             in: RoundedRectangle(cornerRadius: 9, style: .continuous)
                         )
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 9)
+                                .strokeBorder(selectedSection == section ? Color.themeAccent.opacity(0.4) : Color.outline)
+                        }
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("git.panel.section.\(section.rawValue)")
@@ -550,7 +554,7 @@ struct GitPanel: View {
                 .lineLimit(1)
             Text(entry.path)
                 .rbwmFont(size: 11)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
         }
         .contentShape(Rectangle())

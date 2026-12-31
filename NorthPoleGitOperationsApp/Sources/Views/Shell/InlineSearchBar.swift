@@ -64,7 +64,7 @@ struct InlineSearchBar<ScopePicker: View, ContentToggle: View, HistoryMenu: View
                         query = ""
                         fieldFocused = true
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.textSecondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear search")
@@ -89,7 +89,7 @@ struct InlineSearchBar<ScopePicker: View, ContentToggle: View, HistoryMenu: View
                 if isSearching { ProgressView().controlSize(.small) }
                 Text(statusText)
                     .font(MainFontCatalog.font(faceName: fontFace, size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
                 Spacer()
             }

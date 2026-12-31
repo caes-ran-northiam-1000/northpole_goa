@@ -218,13 +218,13 @@ struct SearchPanelView: View {
                             if let selected = selectedFacets[category], !selected.isEmpty {
                                 Text(selected.count.formatted()).monospacedDigit()
                             }
-                            Image(systemName: "chevron.down").rbwmFont(size: 11)
                         }
                         .rbwmFont(size: 12)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .background(Color.primary.opacity(0.06), in: Capsule())
                     }
+                    .menuIndicator(.hidden)
                     .menuStyle(.borderlessButton)
                 }
                 if selectedFacets.values.contains(where: { !$0.isEmpty }) {
@@ -345,7 +345,7 @@ struct SearchPanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 TextField("Search", text: $model.query, prompt: Text(prompt))
                     .textFieldStyle(.plain)
                     .font(MainFontCatalog.font(faceName: mainFontFace, size: 20))
@@ -368,7 +368,7 @@ struct SearchPanelView: View {
                         model.query = ""
                         fieldFocused = true
                     } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                        Image(systemName: "xmark.circle.fill").foregroundStyle(Color.textSecondary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear")
@@ -387,7 +387,7 @@ struct SearchPanelView: View {
                 }
                 Text(statusText)
                     .font(MainFontCatalog.font(faceName: mainFontFace, size: 12))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             }
         }
@@ -431,6 +431,7 @@ struct SearchPanelView: View {
                     Image(systemName: "ellipsis")
                         .frame(width: 26, height: 24)
                 }
+                .menuIndicator(.hidden)
                 .menuStyle(.borderlessButton)
                 .accessibilityLabel("Selected result actions")
             }
@@ -511,7 +512,7 @@ struct SearchPanelView: View {
         Menu {
             if searchHistory.isEmpty {
                 Text("No recent searches")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(searchHistory) { entry in
                     Button {
@@ -521,7 +522,7 @@ struct SearchPanelView: View {
                             Text(entry.query).lineLimit(1)
                             Text("\(entry.displayScope) · \(entry.displayRoot)")
                                 .rbwmFont(size: 12)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
                 }
@@ -542,6 +543,7 @@ struct SearchPanelView: View {
                 .foregroundStyle(Color.textSecondary)
                 .contentShape(Rectangle())
         }
+        .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .accessibilityIdentifier("search.history")
         .accessibilityLabel("Recent Searches")
@@ -601,19 +603,19 @@ struct SearchPanelView: View {
                 Text(locationText(for: item))
                     .lineLimit(1)
                     .truncationMode(.head)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .width(min: 120, ideal: 260)
 
             TableColumn("Modified") { item in
                 Text(item.modified?.formatted(date: .abbreviated, time: .shortened) ?? "—")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .width(min: 110, ideal: 140)
 
             TableColumn("Size") { item in
                 Text(item.isDirectory ? "—" : item.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "—")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
             }
             .width(min: 60, ideal: 80)
@@ -694,7 +696,7 @@ struct SearchPanelView: View {
             case .searching:
                 VStack(spacing: 8) {
                     ProgressView()
-                    Text("Searching…").rbwmFont(size: 12).foregroundStyle(.secondary)
+                    Text("Searching…").rbwmFont(size: 12).foregroundStyle(Color.textSecondary)
                 }
             case .finished:
                 ContentUnavailableView.search(text: trimmedQuery)

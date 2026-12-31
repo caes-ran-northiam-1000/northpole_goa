@@ -55,7 +55,7 @@ struct CommentsPanel: View {
                                     HStack {
                                         Text(comment.authorName).rbwmFont(size: 12, weight: .semibold)
                                         Spacer()
-                                        Text(comment.createdAt, style: .date).rbwmFont(size: 11).foregroundStyle(.secondary)
+                                        Text(comment.createdAt, style: .date).rbwmFont(size: 11).foregroundStyle(Color.textSecondary)
                                     }
                                     if editingCommentID == comment.id {
                                         VStack(spacing: 6) {
@@ -142,7 +142,7 @@ struct CommentsPanel: View {
                     if let statusMessage {
                         Text(statusMessage)
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .transition(.opacity)
                     }
                     Spacer()

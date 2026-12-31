@@ -42,7 +42,7 @@ struct QuickActionsPanel: View {
                 }
                 if !customActions.isEmpty {
                     Divider()
-                    Text("Custom Actions").rbwmFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+                    Text("Custom Actions").rbwmFont(size: 12, weight: .semibold).foregroundStyle(Color.textSecondary)
                     ForEach(customActions) { customAction in
                         action(customAction.name, symbol: "play.fill", disabled: false) {
                             onRunCustomAction(customAction)
@@ -51,7 +51,7 @@ struct QuickActionsPanel: View {
                 }
                 Divider()
                 HStack {
-                    Text("Recent Activity").rbwmFont(size: 12, weight: .semibold).foregroundStyle(.secondary)
+                    Text("Recent Activity").rbwmFont(size: 12, weight: .semibold).foregroundStyle(Color.textSecondary)
                     Spacer()
                     Button("View All") { isActivityHistoryPresented = true }
                         .buttonStyle(.borderless)
@@ -60,12 +60,12 @@ struct QuickActionsPanel: View {
                 if recentActivity.isEmpty {
                     Text("No activity recorded yet.")
                         .rbwmFont(size: 12)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 } else {
                     ForEach(recentActivity.prefix(4)) { entry in
                         HStack(spacing: 6) {
                             Text(entry.kind.title).rbwmFont(size: 12, weight: .medium)
-                            Text(entry.text).rbwmFont(size: 12).lineLimit(1).foregroundStyle(.secondary)
+                            Text(entry.text).rbwmFont(size: 12).lineLimit(1).foregroundStyle(Color.textSecondary)
                         }
                     }
                 }

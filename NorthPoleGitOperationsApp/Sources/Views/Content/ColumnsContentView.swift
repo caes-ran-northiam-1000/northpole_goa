@@ -223,12 +223,12 @@ struct ColumnsContentView: View {
                         if pinnedPaths.contains(item.url.standardizedFileURL.path) {
                             Image(systemName: "pin.fill")
                                 .rbwmFont(size: 11)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                         if item.isDirectory {
                             Image(systemName: "chevron.right")
                                 .rbwmFont(size: 11)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
                     .font(MainFontCatalog.font(faceName: fontFace, size: 12 * textScale * cardSize.scale))

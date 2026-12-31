@@ -87,7 +87,8 @@ struct AppCommands: Commands {
         // reversible browser operation with the focused window's environment UndoManager.
         CommandGroup(after: .undoRedo) {
             Button("Refresh") { windowActions?.refresh() }
-                .disabled(windowActions == nil || isTextInputFocused == true)
+                .keyboardShortcut("r", modifiers: .command)
+                .disabled(windowActions == nil)
         }
 
         CommandMenu("Go") {

@@ -192,6 +192,7 @@ struct GitInitializationFlow: View {
                     Label("Sort: \(sortMode.title)", systemImage: "arrow.up.arrow.down")
                         .rbwmFont(size: 11, weight: .medium)
                 }
+                .menuIndicator(.hidden)
                 .menuStyle(.borderlessButton)
                 .help("Sort folders and files")
 

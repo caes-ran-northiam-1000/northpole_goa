@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import WebKit
 
@@ -5,6 +6,8 @@ struct GitHighlightedDiffView: NSViewRepresentable {
     let diff: String
     let filePath: String?
     let colorScheme: ColorScheme
+    @Environment(\.rbwmFontFace) private var fontFace
+    @Environment(\.rbwmTextScale) private var textScale
 
     func makeCoordinator() -> GitHighlightedDiffCoordinator { GitHighlightedDiffCoordinator() }
 
@@ -16,7 +19,8 @@ struct GitHighlightedDiffView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        context.coordinator.update(webView, diff: diff, filePath: filePath, colorScheme: colorScheme)
+        context.coordinator.update(webView, diff: diff, filePath: filePath, colorScheme: colorScheme,
+                                   fontFace: fontFace, textScale: textScale)
     }
 
     private static let html = #"""
@@ -32,7 +36,7 @@ struct GitHighlightedDiffView: NSViewRepresentable {
           --background: #ffffff; --foreground: #1f2328; --muted: #59636e;
           --hunk: #ddf4ff; --added: rgba(46,160,67,.13); --removed: rgba(248,81,73,.14);
           background: var(--background); color: var(--foreground);
-          font: 12px ui-monospace, SFMono-Regular, Menlo, monospace;
+          font: var(--font-size, 13px) var(--font-family, -apple-system, system-ui, sans-serif);
         }
         body[data-theme="dark"] {
           --background: #0d1117; --foreground: #e6edf3; --muted: #8b949e;
@@ -45,8 +49,8 @@ struct GitHighlightedDiffView: NSViewRepresentable {
         .add { background:var(--added); }
         .remove { background:var(--removed); }
         .meta { color:var(--muted); }
-        .hunk { color:#0969da; background:var(--hunk); }
-        body[data-theme="dark"] .hunk { color:#79c0ff; }
+        .hunk { color:var(--hunk-text, #0969da); background:var(--hunk); }
+        body[data-theme="dark"] .hunk { color:var(--hunk-text, #79c0ff); }
         .fallback { padding:12px; color:var(--muted); white-space:normal; line-height:1.5; }
         pre { white-space:pre; font:inherit; margin:0; padding:8px; }
       </style>
@@ -64,13 +68,47 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
         let theme: String
     }
 
+    private struct ViewerStyle: Equatable {
+        let theme: String
+        let font: String
+        let size: Double
+        let background: String
+        let foreground: String
+        let muted: String
+        let accent: String
+    }
+
+    private var latestStyle: ViewerStyle?
+    private var appliedStyle: ViewerStyle?
     private var latestPayload: Payload?
     private var renderedPayload: Payload?
     private var latestNotice: String?
     private var renderedNotice: String?
     private var pageLoaded = false
 
-    func update(_ webView: WKWebView, diff: String, filePath: String?, colorScheme: ColorScheme) {
+    func update(_ webView: WKWebView, diff: String, filePath: String?, colorScheme: ColorScheme,
+                fontFace: String, textScale: CGFloat) {
+        let dark = colorScheme == .dark
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        func color(_ name: String, fallback: String) -> String {
+            guard let asset = NSColor(named: NSColor.Name(name)), let appearance else { return fallback }
+            var result = fallback
+            appearance.performAsCurrentDrawingAppearance {
+                guard let rgb = asset.usingColorSpace(.sRGB) else { return }
+                result = String(format: "#%02X%02X%02X", Int(round(rgb.redComponent * 255)),
+                                Int(round(rgb.greenComponent * 255)), Int(round(rgb.blueComponent * 255)))
+            }
+            return result
+        }
+        latestStyle = ViewerStyle(
+            theme: dark ? "dark" : "light",
+            font: fontFace.hasPrefix("system:") ? "" : fontFace,
+            size: Double(13 * textScale),
+            background: color("cardBackground", fallback: dark ? "#2C2C2C" : "#FCFCFC"),
+            foreground: color("textPrimary", fallback: dark ? "#F4F4F4" : "#252525"),
+            muted: color("textSecondary", fallback: dark ? "#A6A6A6" : "#727272"),
+            accent: color("themeAccent", fallback: dark ? "#D1D1D1" : "#404040")
+        )
         let assessment = GitDiffPolicy.assess(diff)
         latestNotice = assessment.notice
         latestPayload = assessment.notice == nil
@@ -86,6 +124,30 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
 
     private func renderIfNeeded(in webView: WKWebView) {
         guard pageLoaded else { return }
+        if let style = latestStyle, style != appliedStyle {
+            appliedStyle = style
+            webView.callAsyncJavaScript(
+                """
+                const body = document.body;
+                body.dataset.theme = theme;
+                body.style.setProperty('--font-family', font ? JSON.stringify(font) + ', -apple-system, system-ui, sans-serif' : '-apple-system, system-ui, sans-serif');
+                body.style.setProperty('--font-size', size + 'px');
+                body.style.setProperty('--background', background);
+                body.style.setProperty('--foreground', foreground);
+                body.style.setProperty('--muted', muted);
+                body.style.setProperty('--hunk', 'color-mix(in srgb, ' + accent + ' 10%, transparent)');
+                body.style.setProperty('--hunk-text', accent);
+                """,
+                arguments: ["theme": style.theme, "font": style.font, "size": style.size,
+                            "background": style.background, "foreground": style.foreground,
+                            "muted": style.muted, "accent": style.accent],
+                in: nil, in: .page
+            ) { result in
+                if case .failure(let error) = result {
+                    NSLog("Git diff styling failed: %@", error.localizedDescription)
+                }
+            }
+        }
         if let notice = latestNotice {
             guard notice != renderedNotice else { return }
             renderedNotice = notice

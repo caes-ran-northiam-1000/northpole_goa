@@ -56,6 +56,7 @@ struct FilterBar: View {
             } label: {
                 Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
             }
+            .menuIndicator(.hidden)
             .menuStyle(.borderlessButton)
 
             if !tab.filters.isEmpty {

@@ -108,7 +108,7 @@ struct FileConflictReviewSheet: View {
                 .rbwmFont(size: 22, weight: .semibold)
             Text("Items with matching names already exist in the destination. Choose what RAMA should do before any files are changed.")
                 .rbwmFont(size: 15)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             HStack(spacing: 14) {
                 countLabel("Keep both", count: selectedCounts.keep)
                 countLabel("Skip", count: selectedCounts.skip)
@@ -123,7 +123,7 @@ struct FileConflictReviewSheet: View {
 
     private func countLabel(_ title: String, count: Int) -> some View {
         HStack(spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(Color.textSecondary)
             Text(count.formatted()).fontWeight(.semibold).monospacedDigit()
         }
         .rbwmFont(size: 12)
@@ -150,11 +150,11 @@ struct FileConflictReviewSheet: View {
                     .lineLimit(1)
                 Text("From: \(decision.conflict.source.deletingLastPathComponent().path)")
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
                 Text("Existing: \(decision.conflict.destination.path)")
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
@@ -202,7 +202,7 @@ struct FileConflictReviewSheet: View {
         } else if resolutions[decision.conflict.id] == .mergeDirectories {
             Label("Matching folders will be merged. Nested name collisions will keep both copies.", systemImage: "arrow.triangle.merge")
                 .rbwmFont(size: 11)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.leading, 32)
         }
     }
@@ -217,7 +217,7 @@ struct FileConflictReviewSheet: View {
 
     private func metadataLabel(_ title: String, size: Int64?) -> some View {
         HStack(spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(Color.textSecondary)
             Text(size.map { ByteFormat.string(from: $0) } ?? "Size unavailable")
                 .monospacedDigit()
         }

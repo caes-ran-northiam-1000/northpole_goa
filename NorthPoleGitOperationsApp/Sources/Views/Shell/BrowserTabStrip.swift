@@ -54,9 +54,6 @@ struct BrowserTabSwitcher: View {
                         .foregroundStyle(Color.textSecondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
             }
             .padding(.horizontal, 12)
             .frame(height: 38)

@@ -44,6 +44,7 @@
 		32600193B7941EC675B7C9FB /* BreadcrumbBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A33E1FEDB944FD7A166351F /* BreadcrumbBar.swift */; };
 		32D7719E459BAB2AC454C4EF /* MainView+BatchRename.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A82E21E4D044BE1B8B1D22D /* MainView+BatchRename.swift */; };
 		3341704EC8083DC559972D62 /* ContextMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3DA764814E179C326FA05DB5 /* ContextMenus.swift */; };
+		355A9F403C06489B6BBB6025 /* RepositoryInfoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E41A218F2C67C58B1B559111 /* RepositoryInfoView.swift */; };
 		359D996285420A9EB7260CFD /* FileAccessProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0CAE57D8F234C27519C2416 /* FileAccessProvider.swift */; };
 		37EE09B1EF887AE5BB6A47EA /* ZipArchiveBrowserSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EFF5D1B166C8A1153A8366A /* ZipArchiveBrowserSheet.swift */; };
 		37FF32AF0E8503791805A6BA /* PersistenceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDCB5BA0E07FE8268232EA81 /* PersistenceStore.swift */; };
@@ -142,6 +143,7 @@
 		ACE22905DF16850499A81BD7 /* FinderTagService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E89B69F20DA83FA79E7FC6B5 /* FinderTagService.swift */; };
 		AD59BA37ABBED19FA0F2BAE5 /* FileGlyphMapping.swift in Sources */ = {isa = PBXBuildFile; fileRef = 717741695898A4EED4EA9092 /* FileGlyphMapping.swift */; };
 		AEE866049FFACBDDF196D02E /* GitModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6BC52096549DA5A9110C4233 /* GitModels.swift */; };
+		B10E1DCBAA43AF64CA367741 /* WorkspaceInsightsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2CCD4C51EFF97308B008BE6 /* WorkspaceInsightsView.swift */; };
 		B111E91A83645847C245BFE0 /* SearchPanelPathFormatter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0DDB14B300DED364738368DB /* SearchPanelPathFormatter.swift */; };
 		B24E8A41AD7F6B8C497F0E2E /* PreviewFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11359F9AD57B7F7BFE730D5B /* PreviewFixtures.swift */; };
 		B273ED90999A70442C9692B8 /* Location.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDF1CFA8614A4E537FA0B517 /* Location.swift */; };
@@ -341,6 +343,7 @@
 		BC87B93153B26FDF9CFFD14A /* FolderCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderCard.swift; sourceTree = "<group>"; };
 		BCBE1CC59ACA95C640B87FF0 /* DuplicateFileService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuplicateFileService.swift; sourceTree = "<group>"; };
 		BD6F0F1EF3743EE54672E374 /* SearchHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchHistoryStore.swift; sourceTree = "<group>"; };
+		C2CCD4C51EFF97308B008BE6 /* WorkspaceInsightsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceInsightsView.swift; sourceTree = "<group>"; };
 		C64EBB8FB06DCD001EB3F0DC /* GitMoreOperationsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitMoreOperationsPanel.swift; sourceTree = "<group>"; };
 		C7E53488B467DC0D66232608 /* FileOperationSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileOperationSnapshot.swift; sourceTree = "<group>"; };
 		C805BF1E057AC4AFA75148F2 /* GitBranchSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitBranchSheets.swift; sourceTree = "<group>"; };
@@ -361,6 +364,7 @@
 		DF4BCFD8902E415C0404C2CB /* MainView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainView.swift; sourceTree = "<group>"; };
 		DF7F86DA337179A0B9A03617 /* FeatureFlags.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeatureFlags.swift; sourceTree = "<group>"; };
 		E28BF198992820EB34A84CA6 /* NameCollision.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NameCollision.swift; sourceTree = "<group>"; };
+		E41A218F2C67C58B1B559111 /* RepositoryInfoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryInfoView.swift; sourceTree = "<group>"; };
 		E5374F84E469CCBE7DBDFF2D /* copy.svg */ = {isa = PBXFileReference; path = copy.svg; sourceTree = "<group>"; };
 		E55F70B09771A85972A76A8E /* MainView+Navigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainView+Navigation.swift"; sourceTree = "<group>"; };
 		E672BD485EFBE89B3B1A4234 /* GitService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitService.swift; sourceTree = "<group>"; };
@@ -440,6 +444,7 @@
 				12C95BEDBBB6E80D85B1539A /* LargeTextFileViewer.swift */,
 				FB489B1103734B6602C66B15 /* QuickActionsPanel.swift */,
 				EEEE9CB5DDD3029A6858A8D5 /* RemoteBrowserPanel.swift */,
+				E41A218F2C67C58B1B559111 /* RepositoryInfoView.swift */,
 				90BA0E7257C5190C04578D0C /* ViewOptionsPopover.swift */,
 				41619CF240C9A7CB7B96CB9D /* WorkspaceToolsSheet.swift */,
 				4EFF5D1B166C8A1153A8366A /* ZipArchiveBrowserSheet.swift */,
@@ -584,6 +589,7 @@
 				6726C1F9FF3F2EDA80CB8417 /* SidebarView.swift */,
 				D1FCFDA1A4DA2D32A51AEAFF /* StoreNoticeBanner.swift */,
 				F540110F265F855E84FBB871 /* TabBar.swift */,
+				C2CCD4C51EFF97308B008BE6 /* WorkspaceInsightsView.swift */,
 			);
 			path = Shell;
 			sourceTree = "<group>";
@@ -945,6 +951,7 @@
 				6DC5624DB3204B0399C7B34B /* RemoteBrowserPanel.swift in Sources */,
 				E17E89020CD2704E9CD717D8 /* RemoteProviderCapabilities.swift in Sources */,
 				AB7BCA2E6AD967314C8B2F78 /* RemoteStorageProvider.swift in Sources */,
+				355A9F403C06489B6BBB6025 /* RepositoryInfoView.swift in Sources */,
 				F846E0BC482ACBCCC8383377 /* ResizablePane.swift in Sources */,
 				1537742A4C072A4E1A86E4EC /* RightPanels.swift in Sources */,
 				239E26D6551FB719680EB184 /* SafeZipArchiveService.swift in Sources */,
@@ -983,6 +990,7 @@
 				1030635FC15F119888E159F4 /* ViewOptionsPopover.swift in Sources */,
 				3D3E49539B921836007CCD5E /* ViewProfileStore.swift in Sources */,
 				7E16FB05787D0C418D9837AD /* WindowModel.swift in Sources */,
+				B10E1DCBAA43AF64CA367741 /* WorkspaceInsightsView.swift in Sources */,
 				82E37127A258FDD29E8C85C6 /* WorkspaceStore.swift in Sources */,
 				4807D24E68F3DAC055989122 /* WorkspaceToolsSheet.swift in Sources */,
 				37EE09B1EF887AE5BB6A47EA /* ZipArchiveBrowserSheet.swift in Sources */,

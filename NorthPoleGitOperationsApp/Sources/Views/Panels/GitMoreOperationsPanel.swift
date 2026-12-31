@@ -99,6 +99,7 @@ struct GitMoreOperationsPanel: View {
     let folderURL: URL
     let gitOverridePath: String?
     let onRefresh: () async -> Void
+    var publishOnly = false
 
     @State private var remotes: [ConfiguredGitRemote] = []
     @State private var remoteName = ""
@@ -113,10 +114,13 @@ struct GitMoreOperationsPanel: View {
     @State private var newRemoteName = "origin"
     @State private var newRepositoryName = ""
     @State private var allowPublicRepository = false
+    @State private var publishPublic = false
     @State private var createResult: String?
     @State private var createResultIsError = false
     @State private var createdRepositoryURL: URL?
     @State private var repositoryCreatedForSetup: GitHubAccountRepository?
+    @State private var publishedBranches = Set<String>()
+    @State private var publishComplete = false
     @State private var remoteRenameTarget: GitRemoteRenameTarget?
     @State private var pendingGitRemoteRename: PendingGitRemoteRename?
     @State private var renameResult: String?
@@ -128,6 +132,9 @@ struct GitMoreOperationsPanel: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
+                if publishOnly {
+                    createRemoteRepositoryCard
+                } else {
                 VStack(alignment: .leading, spacing: 5) {
                     Text("Configured remotes")
                         .rbwmFont(size: 17, weight: .bold)
@@ -150,6 +157,7 @@ struct GitMoreOperationsPanel: View {
                 }
 
                 addRemoteForm
+                }
 
                 if let createResult {
                     VStack(alignment: .leading, spacing: 7) {
@@ -275,14 +283,25 @@ struct GitMoreOperationsPanel: View {
                     .foregroundStyle(Color.textSecondary)
             }
 
+            if publishOnly {
+                Picker("Visibility", selection: $publishPublic) {
+                    Text("Private").tag(false)
+                    Text("Public").tag(true)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: publishPublic) { _, _ in allowPublicRepository = false }
+            }
+
             Toggle(isOn: $allowPublicRepository) {
-                Text("I understand this creates a public GitHub repository, and selected branch history will be uploaded.")
+                Text(publishOnly && !publishPublic
+                     ? "I understand this creates a private GitHub repository and uploads selected branch history."
+                     : "I understand this creates a public GitHub repository, and selected branch history will be uploaded.")
                     .rbwmFont(size: 11)
             }
             .toggleStyle(.checkbox)
 
             HStack(alignment: .center) {
-                Text("GitHub repositories created here are public.")
+                Text(publishOnly && !publishPublic ? "Private repository" : "Public repository")
                     .rbwmFont(size: 10)
                     .foregroundStyle(Color.textSecondary)
                 Spacer(minLength: 8)
@@ -301,6 +320,7 @@ struct GitMoreOperationsPanel: View {
                 .buttonStyle(.borderedProminent)
                 .disabled(
                     isWorking
+                        || publishComplete
                         || !allowPublicRepository
                         || remoteNameValidationMessage != nil
                         || (repositoryCreatedForSetup == nil && newRemoteName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -444,13 +464,20 @@ struct GitMoreOperationsPanel: View {
                 loaded.append(ConfiguredGitRemote(name: name, url: url))
             }
             remotes = loaded
-            if loaded.isEmpty {
+            if loaded.isEmpty || publishOnly {
+                if publishOnly && repositoryCreatedForSetup == nil && loaded.contains(where: { $0.name == newRemoteName }) {
+                    var suffix = 2
+                    while loaded.contains(where: { $0.name == "github-\(suffix)" }) { suffix += 1 }
+                    newRemoteName = "github-\(suffix)"
+                }
                 let branches = try await service.localBranches(in: folderURL, overridePath: gitOverridePath)
                 localBranches = branches.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
                 let current = try await service.status(for: folderURL, overridePath: gitOverridePath)?.branch
-                selectedBranches = Set([current].compactMap { $0 }.filter { localBranches.contains($0) })
-                if selectedBranches.isEmpty, let first = localBranches.first {
-                    selectedBranches.insert(first)
+                if repositoryCreatedForSetup == nil {
+                    selectedBranches = Set([current].compactMap { $0 }.filter { localBranches.contains($0) })
+                    if selectedBranches.isEmpty, let first = localBranches.first {
+                        selectedBranches.insert(first)
+                    }
                 }
                 if newRepositoryName.isEmpty {
                     newRepositoryName = folderURL.lastPathComponent
@@ -495,7 +522,7 @@ struct GitMoreOperationsPanel: View {
                 guard draft.validationMessage == nil else {
                     throw GitHubRepositoryAPIError.validation(draft.validationMessage ?? "Enter a valid repository name.")
                 }
-                repository = try await githubService.createPublicRepository(draft)
+                repository = try await githubService.createRepository(draft, isPrivate: publishOnly && !publishPublic)
                 repositoryCreatedForSetup = repository
             }
             createdRepositoryURL = repository.htmlURL
@@ -523,20 +550,15 @@ struct GitMoreOperationsPanel: View {
                     return
                 }
             }
-            repositoryCreatedForSetup = nil
-
             let branchesToPublish = localBranches.filter { selectedBranches.contains($0) }
             var published: [String] = []
-            for branch in branchesToPublish {
+            for branch in branchesToPublish where !publishedBranches.contains(branch) {
                 do {
-                    try await service.pushBranch(
-                        branch,
-                        to: normalizedRemoteName,
-                        as: branch,
-                        in: folderURL,
-                        overridePath: gitOverridePath
+                    try await service.publishBranch(
+                        branch, to: normalizedRemoteName, in: folderURL, overridePath: gitOverridePath
                     )
                     published.append(branch)
+                    publishedBranches.insert(branch)
                 } catch {
                     createResultIsError = true
                     let pushedList = published.isEmpty
@@ -549,6 +571,8 @@ struct GitMoreOperationsPanel: View {
                 }
             }
 
+            repositoryCreatedForSetup = nil
+            publishComplete = true
             if branchesToPublish.isEmpty {
                 createResult = "Created \(repository.fullName) and added remote '\(normalizedRemoteName)'. No branches were selected, so nothing was uploaded."
             } else {

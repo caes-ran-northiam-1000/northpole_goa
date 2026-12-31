@@ -40,7 +40,7 @@ struct FileOperationRecoverySheet: View {
             HStack {
                 Text("Uncertain items are never replayed automatically. Recovered actions recheck bookmarks and filesystem identities.")
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 Spacer()
                 Button("Done", action: onClose)
                     .keyboardShortcut(.defaultAction)
@@ -56,7 +56,7 @@ struct FileOperationRecoverySheet: View {
                 .rbwmFont(size: 22, weight: .semibold)
             Text("Continue safe pending copies or apply an undo action retained from a previous session.")
                 .rbwmFont(size: 15)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 
@@ -72,7 +72,7 @@ struct FileOperationRecoverySheet: View {
                         Spacer()
                         Text(job.updatedAt.formatted(date: .abbreviated, time: .shortened))
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                     HStack(spacing: 14) {
                         metric("Completed", value: job.completedCount)
@@ -96,7 +96,7 @@ struct FileOperationRecoverySheet: View {
                                         .lineLimit(1)
                                     Text((item.reviewReason ?? .ambiguousOutcome).explanation)
                                         .rbwmFont(size: 12)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.textSecondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                     HStack(spacing: 12) {
                                         Button("Reveal source") { onRevealSource(item) }
@@ -144,7 +144,7 @@ struct FileOperationRecoverySheet: View {
                             .rbwmFont(size: 15, weight: .medium)
                         Text(entry.updatedAt.formatted(date: .abbreviated, time: .shortened))
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                     Spacer()
                     if entry.effectiveExecutionState == .ready {
@@ -155,7 +155,7 @@ struct FileOperationRecoverySheet: View {
                     } else if entry.effectiveExecutionState == .applying {
                         Label("In progress", systemImage: "arrow.triangle.2.circlepath")
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     } else {
                         VStack(alignment: .trailing, spacing: 6) {
                             Label("Review required", systemImage: "exclamationmark.triangle")
@@ -177,7 +177,7 @@ struct FileOperationRecoverySheet: View {
 
     private func metric(_ title: String, value: Int) -> some View {
         HStack(spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
+            Text(title).foregroundStyle(Color.textSecondary)
             Text(value.formatted()).fontWeight(.semibold).monospacedDigit()
         }
         .rbwmFont(size: 12)

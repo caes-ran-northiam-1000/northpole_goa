@@ -300,6 +300,10 @@ actor GitHubRepositoryService {
     }
 
     func createPublicRepository(_ draft: GitHubRepositoryDraft) async throws -> GitHubAccountRepository {
+        try await createRepository(draft, isPrivate: false)
+    }
+
+    func createRepository(_ draft: GitHubRepositoryDraft, isPrivate: Bool) async throws -> GitHubAccountRepository {
         guard draft.validationMessage == nil else {
             throw GitHubRepositoryAPIError.validation(draft.validationMessage ?? "Invalid repository name.")
         }
@@ -307,7 +311,7 @@ actor GitHubRepositoryService {
             name: draft.normalizedName,
             description: cleaned(draft.summary),
             homepage: cleaned(draft.homepage),
-            isPrivate: false,
+            isPrivate: isPrivate,
             hasIssues: draft.hasIssues,
             hasWiki: draft.hasWiki,
             autoInit: draft.initializeWithReadme

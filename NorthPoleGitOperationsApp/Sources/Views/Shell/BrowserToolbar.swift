@@ -399,7 +399,7 @@ private struct GitStatusPill: View {
                     Text("↑\(status.ahead) ↓\(status.behind)")
                         .rbwmFont(size: 9, weight: .medium)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             .padding(.horizontal, 9)

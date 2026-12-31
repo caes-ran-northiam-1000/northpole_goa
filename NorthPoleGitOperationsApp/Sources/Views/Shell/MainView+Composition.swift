@@ -265,6 +265,7 @@ extension MainView {
                     } label: {
                         Label("Transfer", systemImage: "arrow.left.arrow.right")
                     }
+                    .menuIndicator(.hidden)
                     .menuStyle(.borderlessButton)
                     .disabled(selectedItems(in: sourcePane).isEmpty || !isLocalFolder(tab))
                     .help("Copy or move the other pane's selection into this folder")

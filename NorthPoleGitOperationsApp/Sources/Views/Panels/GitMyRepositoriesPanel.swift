@@ -343,6 +343,7 @@ struct GitMyRepositoriesPanel: View {
                 .frame(width: 28, height: 25)
                 .background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 8))
         }
+        .menuIndicator(.hidden)
         .menuStyle(.borderlessButton)
         .accessibilityLabel("Actions for \(repository.name)")
     }

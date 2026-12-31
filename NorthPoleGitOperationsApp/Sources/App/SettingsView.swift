@@ -51,7 +51,7 @@ private enum SettingsDestination: String, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
-    @AppStorage("rbwm.appearance") private var appearance = AppAppearance.dark.rawValue
+    @AppStorage("rbwm.appearance") private var appearance = AppAppearance.system.rawValue
     @AppStorage("rbwm.defaultViewMode") private var defaultViewMode = ViewMode.grid.rawValue
     @AppStorage("rbwm.cardSize") private var cardSize = CardSizePreset.medium.rawValue
     @AppStorage("rbwm.cornerStyle") private var cornerStyle = CornerStyle.medium.rawValue
@@ -66,7 +66,7 @@ struct SettingsView: View {
     @AppStorage("rbwm.git.diff.layout") private var gitDiffLayout = GitDiffLayout.unified.rawValue
     @AppStorage("rbwm.quickActionsJSON") private var quickActionsJSON = "[]"
 
-    @State private var selectedSection: SettingsDestination? = .git
+    @State private var selectedSection: SettingsDestination = .git
     @State private var quickActions: [QuickAction] = []
     @State private var newActionName = ""
     @State private var newActionCommand = ""
@@ -78,16 +78,30 @@ struct SettingsView: View {
     }
 
     private var resolvedSection: SettingsDestination {
-        selectedSection ?? .general
+        selectedSection
     }
 
     var body: some View {
-        NavigationSplitView {
-            settingsSidebar
-        } detail: {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 26))
+                    .foregroundStyle(Color.themeAccent)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Settings").rbwmFont(size: 25, weight: .bold)
+                    Text("NorthPole preferences").foregroundStyle(Color.textSecondary)
+                }
+                Spacer()
+            }
+            .padding(22)
+            NorthPoleInlineTabs(items: visibleSections, selection: $selectedSection,
+                                title: { $0.title }, icon: { $0.symbol })
+                .padding(.horizontal, 22)
+                .padding(.bottom, 12)
+            Divider()
             settingsDetail(for: resolvedSection)
         }
-        .navigationSplitViewStyle(.balanced)
+        .background(Color.canvasBackground)
         .focusedValue(\.isTextInputFocused, true)
         .environment(\.rbwmFontFace, mainFontFace)
         .environment(\.font, MainFontCatalog.font(faceName: mainFontFace, size: 13))
@@ -108,53 +122,6 @@ struct SettingsView: View {
         } message: {
             Text(diagnosticsNotice ?? "")
         }
-    }
-
-    private var settingsSidebar: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Color.themeAccent)
-                    .frame(width: 38, height: 38)
-                    .background(Color.themeAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 12))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("NorthPole")
-                        .rbwmFont(size: 16, weight: .bold)
-                    Text("Preferences")
-                        .rbwmFont(size: 10)
-                        .foregroundStyle(Color.textSecondary)
-                }
-            }
-            .padding(.horizontal, 5)
-            List(selection: $selectedSection) {
-                Section("NORTHPOLE") {
-                    ForEach(visibleSections.filter { [.appearance, .git].contains($0) }) { section in
-                        settingsNavigationRow(section)
-                    }
-                }
-            }
-            .listStyle(.sidebar)
-            .scrollContentBackground(.hidden)
-        }
-        .padding(.horizontal, 10)
-        .padding(.top, 18)
-        .background(Color.sidePanelBackground)
-        .navigationSplitViewColumnWidth(min: 190, ideal: 220, max: 250)
-    }
-
-    private func settingsNavigationRow(_ section: SettingsDestination) -> some View {
-        Button {
-            selectedSection = section
-        } label: {
-            Label(section.title, systemImage: section.symbol)
-                .rbwmFont(size: 12, weight: .medium)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .tag(section as SettingsDestination?)
-        .accessibilityIdentifier("settings.nav.\(section.rawValue)")
     }
 
     private func settingsDetail(for section: SettingsDestination) -> some View {

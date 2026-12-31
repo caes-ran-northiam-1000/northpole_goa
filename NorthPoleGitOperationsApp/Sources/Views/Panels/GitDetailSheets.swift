@@ -112,7 +112,7 @@ struct GitFileDiffSheet: View {
                         Text("\(currentIndex + 1) / \(entries.count)")
                             .rbwmFont(size: 12)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .frame(minWidth: 48)
                         Button {
                             moveSelection(by: 1)
@@ -157,6 +157,7 @@ struct GitFileDiffSheet: View {
                 } label: {
                     Image(systemName: "ellipsis.circle")
                 }
+                .menuIndicator(.hidden)
                 .menuStyle(.borderlessButton)
                 .accessibilityLabel("More diff actions")
 
@@ -192,12 +193,12 @@ struct GitFileDiffSheet: View {
                 if let actionMessage {
                     Text(actionMessage)
                         .rbwmFont(size: 12)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
                 Text(diffScope.title)
                     .rbwmFont(size: 12, weight: .semibold)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .padding(.horizontal, 18)
             .frame(height: 38)
@@ -375,7 +376,7 @@ struct GitInlineDiffPanel: View {
                         .lineLimit(1)
                     Text("Inline diff")
                         .rbwmFont(size: 11)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
                 Button {

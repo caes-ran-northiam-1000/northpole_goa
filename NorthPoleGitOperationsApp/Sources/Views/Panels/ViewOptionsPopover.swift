@@ -26,7 +26,7 @@ struct ViewOptionsPopover: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 10) {
                     Image(systemName: "slider.horizontal.3")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     Text("View Options")
                         .font(MainFontCatalog.font(faceName: fontFace, size: 15, weight: .semibold))
                     Spacer(minLength: 0)
@@ -95,7 +95,7 @@ struct ViewOptionsPopover: View {
                         Text("Grid spacing")
                         Slider(value: $window.gridSpacing, in: 8...32, step: 4)
                         Text("\(Int(window.gridSpacing)) pt")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .font(.system(.body, design: .monospaced))
                     }
                 }
@@ -104,7 +104,7 @@ struct ViewOptionsPopover: View {
                         Text("Text size")
                         Slider(value: $window.textSize, in: 10...24, step: 1)
                         Text("\(Int(window.textSize)) pt")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .font(.system(.body, design: .monospaced))
                     }
                 }

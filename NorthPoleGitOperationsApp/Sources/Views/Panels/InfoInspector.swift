@@ -334,7 +334,7 @@ struct InfoInspector: View {
                                 HStack {
                                     Text(comment.authorName).rbwmFont(size: 12, weight: .semibold)
                                     Spacer()
-                                    Text(comment.createdAt, style: .date).rbwmFont(size: 11).foregroundStyle(.secondary)
+                                    Text(comment.createdAt, style: .date).rbwmFont(size: 11).foregroundStyle(Color.textSecondary)
                                 }
                                 if editingCommentID == comment.id {
                                     TextEditor(text: $editDraft).frame(minHeight: 52, maxHeight: 90).rbwmTextInputShortcutScope()
@@ -405,7 +405,7 @@ struct InfoInspector: View {
                     .frame(minHeight: 72, maxHeight: 120)
                     .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.secondary.opacity(0.25)))
                 HStack {
-                    if let statusMessage { Text(statusMessage).rbwmFont(size: 12).foregroundStyle(.secondary) }
+                    if let statusMessage { Text(statusMessage).rbwmFont(size: 12).foregroundStyle(Color.textSecondary) }
                     Spacer()
                     Button("Post") { Task { await postComment() } }
                         .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSaving)

@@ -232,7 +232,7 @@ struct OptionsPanel: View {
             Divider()
             if savedWorkspaces.isEmpty {
                 Text("No saved workspaces")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             } else {
                 Section("Restore") {
                     ForEach(savedWorkspaces) { workspace in
@@ -244,7 +244,7 @@ struct OptionsPanel: View {
                                 Text(workspace.name)
                                 Text("\(workspace.tabCount) tabs")
                                     .rbwmFont(size: 12)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.textSecondary)
                             }
                         }
                     }
@@ -347,7 +347,7 @@ private struct PanelRowLabel: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(width: 18)
             Text(title)
                 .font(MainFontCatalog.font(faceName: fontFace, size: 13))
@@ -383,7 +383,7 @@ private struct WorkspaceNameSheet: View {
                 .rbwmFont(size: 20, weight: .semibold)
             Text("Save the current tabs, their locations, view modes, sorting and filters.")
                 .rbwmFont(size: 13)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             TextField("Workspace name", text: $name)
                 .rbwmTextInputShortcutScope()
                 .accessibilityIdentifier("workspace.name")

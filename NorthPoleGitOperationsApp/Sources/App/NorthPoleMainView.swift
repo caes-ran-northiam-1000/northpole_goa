@@ -23,6 +23,13 @@ private enum FolderRenameError: LocalizedError {
     }
 }
 
+enum ShellRailMetrics {
+    static let thickness: CGFloat = 36 * 1.2
+    static let trafficLightSpace: CGFloat = 96
+    static let trafficLightInset: CGFloat = 23
+    static let trafficLightSpacing: CGFloat = 20
+}
+
 @MainActor
 struct NorthPoleMainView: View {
     @AppStorage("northpole.repositories.v1") private var savedRepositoryPaths = "[]"
@@ -35,6 +42,7 @@ struct NorthPoleMainView: View {
     @State private var isWorkspacePickerPresented = false
     @State private var newWorkspaceName = ""
     @State private var nonGitRepositoryPaths = Set<String>()
+    @State private var repositoryStatuses: [String: GitStatus] = [:]
     @State private var selectedRepositoryPath: String?
     @State private var selectedRepositoryPaths = Set<String>()
     @State private var pinnedRepositoryPaths = Set<String>()
@@ -44,6 +52,17 @@ struct NorthPoleMainView: View {
     @State private var isImporting = false
     @State private var errorMessage: String?
     @Environment(\.openWindow) private var openWindow
+    @State private var activePage = "home"
+    @State private var tabs = ["home"]
+    @State private var navigationHistory = ["home"]
+    @State private var historyIndex = 0
+    @State private var sidebarVisible = true
+    @State private var isCompactViewport = false
+    @AppStorage(MainWindowZoom.storageKey) private var zoom = 1.0
+    @State private var homeQuery = ""
+    @State private var selectingFolders = false
+    @FocusState private var sidebarSearchFocused: Bool
+    @AppStorage("northpole.recentFolders") private var recentFoldersJSON = "[]"
 
     private var visibleRepositories: [URL] {
         let query = filterText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -72,15 +91,67 @@ struct NorthPoleMainView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
-            repositorySidebar
-                .navigationSplitViewColumnWidth(min: 200, ideal: 280, max: 380)
-        } detail: {
-            repositoryDetail
+        VStack(spacing: 0) {
+            shellHeader
+            HStack(spacing: 0) {
+                navigationRail
+                GeometryReader { viewport in
+                    let scale = MainWindowZoom.clamped(zoom)
+                    let width = viewport.size.width / scale
+                    let height = viewport.size.height / scale
+                    HStack(spacing: 0) {
+                        if sidebarVisible && width >= 540 {
+                            shellSidebar
+                                .frame(width: 258)
+                        }
+                        shellContent
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(Color.canvasBackground)
+                    }
+                    .frame(width: width, height: height)
+                    .overlay(alignment: .leading) {
+                        if sidebarVisible && width < 540 {
+                            shellSidebar
+                                .frame(width: min(258, width * 0.85), height: height)
+                                .background(Color.white)
+                        }
+                    }
+                    .scaleEffect(scale, anchor: .topLeading)
+                    .frame(width: viewport.size.width, height: viewport.size.height, alignment: .topLeading)
+                    .clipped()
+                    .onChange(of: width < 540, initial: true) { _, compact in
+                        isCompactViewport = compact
+                        if compact { sidebarVisible = false }
+                    }
+                }
+                .background(Color.canvasBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(Color.outline.opacity(0.65), lineWidth: 1)
+                        .allowsHitTesting(false)
+                }
+                .padding(.trailing, 3)
+                .padding(.bottom, 3)
+            }
         }
-        .navigationSplitViewStyle(.balanced)
-        .background(Color.canvasBackground.ignoresSafeArea())
+        .background(Color.headerBackground.ignoresSafeArea())
         .rbwmAppearance()
+        .background {
+            HStack {
+                Button("Toggle sidebar") { sidebarVisible.toggle() }
+                    .keyboardShortcut("b", modifiers: .command)
+                Button("Zoom in") { zoom = MainWindowZoom.next(zoom, increasing: true) }
+                    .keyboardShortcut("=", modifiers: .command)
+            }
+            .opacity(0).frame(width: 0, height: 0)
+        }
+        .onChange(of: activeWorkspaceID) { _, _ in
+            tabs = ["home"]
+            activePage = "home"
+            navigationHistory = ["home"]
+            historyIndex = 0
+        }
         .onAppear(perform: restoreRepositories)
         .onChange(of: selectedRepositoryPath) { _, newPath in
             savedSelectedRepositoryPath = newPath ?? ""
@@ -89,6 +160,15 @@ struct NorthPoleMainView: View {
         .onReceive(NotificationCenter.default.publisher(for: .northPoleRepositoryInitialized)) { notification in
             guard let path = notification.object as? String else { return }
             Task { await refreshRepositoryKind(at: URL(fileURLWithPath: path, isDirectory: true)) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .northPoleRepositoryChanged)) { notification in
+            guard let root = notification.object as? URL else { return }
+            Task { await refreshRepositoryKind(at: root) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .rbwmGitStatusChanged)) { _ in
+            if let selectedRepository {
+                Task { await refreshRepositoryKind(at: selectedRepository) }
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: .rbwmStorePinnedItemsChanged)) { _ in
             Task { await refreshPinnedRepositories() }
@@ -100,184 +180,540 @@ struct NorthPoleMainView: View {
         }
     }
 
-    private var repositorySidebar: some View {
+    private var shellHeader: some View {
+        HStack(spacing: 5) {
+            Color.clear.frame(width: ShellRailMetrics.trafficLightSpace, height: 1)
+            shellIcon("sidebar.left", help: "Toggle sidebar") { sidebarVisible.toggle() }
+            shellIcon("arrow.left", help: "Back") { moveHistory(-1) }
+                .disabled(historyIndex == 0)
+            shellIcon("arrow.right", help: "Forward") { moveHistory(1) }
+                .disabled(historyIndex >= navigationHistory.count - 1)
+            Button {
+                isWorkspacePickerPresented.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text(activeWorkspace?.name ?? "Workspace").lineLimit(1)
+                }
+                .rbwmFont(size: 12, weight: .semibold)
+                .foregroundStyle(Color.textPrimary)
+                .padding(.horizontal, 6)
+                .frame(height: 24)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $isWorkspacePickerPresented, arrowEdge: .bottom) { workspacePicker }
+            Rectangle().fill(Color.outline).frame(width: 1, height: 15)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 5) {
+                    ForEach(tabs, id: \.self) { tab in
+                        HStack(spacing: 4) {
+                            Button {
+                                navigate(to: tab)
+                            } label: {
+                                Label(tabTitle(tab), systemImage: tabIcon(tab))
+                                    .lineLimit(1)
+                                    .rbwmFont(size: 11)
+                                    .frame(maxWidth: 140, alignment: .leading)
+                                    .padding(.horizontal, 8)
+                                    .frame(height: 24)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if tab != "home" && activePage == tab {
+                                Button {
+                                    closeTab(tab)
+                                } label: {
+                                    Image(systemName: "xmark").font(.system(size: 8, weight: .medium))
+                                        .frame(width: 16, height: 20)
+                                }
+                                .buttonStyle(.plain)
+                                .help("Close tab")
+                            }
+                        }
+                        .foregroundStyle(activePage == tab ? Color.themeAccent : Color.textSecondary)
+                        .background(activePage == tab ? Color.cardSelected : .clear,
+                                    in: RoundedRectangle(cornerRadius: 8))
+                    }
+                }
+            }
+            shellIcon("plus", help: "New home tab") {
+                homeQuery = ""
+                navigate(to: "home:" + UUID().uuidString)
+            }
+        }
+        .foregroundStyle(Color.textSecondary)
+        .padding(.trailing, 8)
+        .frame(height: ShellRailMetrics.thickness)
+        .background {
+            ZStack {
+                Color.headerBackground
+                ShellWindowDragRegion()
+                TrafficLightAlignment()
+                    .frame(width: 0, height: 0)
+            }
+        }
+    }
+
+    private var navigationRail: some View {
+        VStack(spacing: 6) {
+            railButton("house", title: "Home", selected: isHomePage(activePage)) { navigate(to: "home") }
+            railButton("folder", title: "Folders", selected: activePage.hasPrefix("/")) {
+                sidebarVisible = true
+                sidebarSearchFocused = true
+            }
+            railButton("square.grid.2x2", title: "Workspace insights", selected: false) {
+                openWorkspaceInsights()
+            }
+            railButton("magnifyingglass", title: "Search folders", selected: false) {
+                sidebarVisible = true
+                sidebarSearchFocused = true
+            }
+            railButton("clock", title: "Recent folders", selected: activePage == "recent") {
+                navigate(to: "recent")
+            }
+            Spacer()
+            SettingsLink {
+                Image(systemName: "gearshape")
+                    .font(.system(size: 13))
+                    .frame(width: 26, height: 26)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("Settings")
+        }
+        .foregroundStyle(Color.textSecondary)
+        .padding(.vertical, 6)
+        .frame(width: ShellRailMetrics.thickness)
+        .background(Color.headerBackground)
+    }
+
+    private var shellSidebar: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: "snowflake")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(Color.themeAccent)
-                    .frame(width: 36, height: 36)
-                    .background(Color.themeAccent.opacity(0.12), in: RoundedRectangle(cornerRadius: 11))
-                VStack(alignment: .leading, spacing: 3) {
-                    Button {
-                        isWorkspacePickerPresented.toggle()
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "folder")
-                                .font(.system(size: 13, weight: .medium))
-                            Text(activeWorkspace?.name ?? "Default")
-                                .rbwmFont(size: 13, weight: .semibold)
-                                .lineLimit(1)
-                            Image(systemName: "chevron.down")
-                                .font(.system(size: 9, weight: .semibold))
-                        }
-                        .foregroundStyle(Color.themeAccent)
-                        .padding(.horizontal, 11)
-                        .frame(height: 34)
-                        .background(Color.themeAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 10)
-                                .strokeBorder(Color.themeAccent.opacity(0.45), lineWidth: 1)
-                        }
-                    }
-                    .buttonStyle(.plain)
-                    .help("Switch or create a workspace")
-                    .popover(isPresented: $isWorkspacePickerPresented, arrowEdge: .bottom) {
-                        workspacePicker
-                    }
-                    Text("Git Operations")
-                        .rbwmFont(size: 10)
-                        .foregroundStyle(Color.textSecondary)
-                        .padding(.leading, 4)
-                }
-                Spacer(minLength: 0)
-                Button(action: chooseRepositories) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 28, height: 28)
-                }
-                .buttonStyle(.bordered)
-                .help("Add folders")
-                .disabled(isImporting)
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-
             HStack {
-                Text("Folders")
-                    .rbwmFont(size: 13, weight: .semibold)
+                Text("Folders").rbwmFont(size: 16, weight: .semibold)
                 Spacer()
-                if selectedRepositoryPaths.isEmpty {
-                    Text(repositories.count.formatted())
-                        .rbwmFont(size: 11, weight: .medium)
-                        .monospacedDigit()
-                        .foregroundStyle(Color.textSecondary)
-                } else {
-                    Text("\(selectedRepositoryPaths.count) selected")
-                        .rbwmFont(size: 11, weight: .medium)
-                        .foregroundStyle(Color.themeAccent)
-                    Menu {
-                        batchRepositoryActions
-                    } label: {
-                        Image(systemName: "ellipsis")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(Color.textSecondary)
-                            .frame(width: 28, height: 28)
-                            .contentShape(Rectangle())
-                    }
-                    .menuStyle(.borderlessButton)
-                    .menuIndicator(.hidden)
-                    .help("Batch folder actions")
+                shellIcon("info.circle", help: "Workspace insights") {
+                    openWorkspaceInsights()
                 }
+                Menu {
+                    Section(selectedRepositoryPaths.isEmpty ? "Folder actions" : "\(selectedRepositoryPaths.count) selected") {
+                        batchRepositoryActions
+                            .disabled(selectedRepositoryPaths.isEmpty)
+                    }
+                    Divider()
+                    Button(selectingFolders ? "Finish selecting" : "Select folders") {
+                        selectingFolders.toggle()
+                        if !selectingFolders { selectedRepositoryPaths.removeAll() }
+                    }
+                    Button("Select all visible") {
+                        selectingFolders = true
+                        selectAllVisibleRepositories()
+                    }
+                    if !selectedRepositoryPaths.isEmpty {
+                        Button("Clear selection", systemImage: "xmark.circle") {
+                            selectedRepositoryPaths.removeAll()
+                        }
+                    }
+                } label: {
+                    Image(systemName: "ellipsis").frame(width: 24, height: 28)
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                shellIcon("plus", help: "Add folders", action: chooseRepositories)
             }
-            .padding(.horizontal, 14)
-
-            Button("Select All Folders") {
-                selectAllVisibleRepositories()
-            }
-            .keyboardShortcut("a", modifiers: .command)
-            .opacity(0)
-            .frame(width: 0, height: 0)
-
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass")
-                    .foregroundStyle(Color.textSecondary)
-                TextField("Filter repositories", text: $filterText)
-                    .rbwmTextInputShortcutScope()
+            .padding(.horizontal, 12)
+            .padding(.top, 14)
+            HStack(spacing: 7) {
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+                TextField("Filter folders", text: $filterText)
                     .textFieldStyle(.plain)
-                    .accessibilityLabel("Filter repositories")
+                    .focused($sidebarSearchFocused)
+                    .rbwmTextInputShortcutScope()
             }
-            .padding(.horizontal, 10)
-            .frame(height: 32)
+            .padding(9)
             .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
             .padding(.horizontal, 12)
-
-            if repositories.isEmpty {
-                ContentUnavailableView(
-                    "No folders yet",
-                    systemImage: "externaldrive.badge.plus",
-                    description: Text("Add one or several local folders. Git repositories are detected automatically.")
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else if visibleRepositories.isEmpty {
-                ContentUnavailableView.search(text: filterText)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                List {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    sidebarCaption("Workspace")
+                    sidebarDestination("Home", icon: "house", selected: isHomePage(activePage)) {
+                        navigate(to: "home")
+                    }
+                    sidebarDestination("Insights", icon: "square.grid.2x2", selected: false) {
+                        openWorkspaceInsights()
+                    }
+                    sidebarDestination("Recently opened", icon: "clock", selected: activePage == "recent") {
+                        navigate(to: "recent")
+                    }
                     if !pinnedVisibleRepositories.isEmpty {
-                        Section("Pinned") {
-                            ForEach(pinnedVisibleRepositories, id: \.path) { repository in
-                                repositoryListRow(repository)
-                            }
-                        }
+                        sidebarCaption("Pinned")
+                        ForEach(pinnedVisibleRepositories, id: \.path) { shellFolderRow($0) }
                     }
                     if !otherVisibleRepositories.isEmpty {
-                        Section("Folders") {
-                            ForEach(otherVisibleRepositories, id: \.path) { repository in
-                                repositoryListRow(repository)
-                            }
-                        }
+                        sidebarCaption("Workspace folders")
+                        ForEach(otherVisibleRepositories, id: \.path) { shellFolderRow($0) }
+                    }
+                    if repositories.isEmpty {
+                        Text("Add a folder to get started.")
+                            .foregroundStyle(Color.textSecondary).padding(12)
+                    } else if visibleRepositories.isEmpty {
+                        Text("No matching folders.").foregroundStyle(Color.textSecondary).padding(12)
                     }
                 }
-                .listStyle(.sidebar)
+                .padding(.horizontal, 8)
             }
-
-            if !dropTargetBannerDismissed {
-                dropTarget
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, 8)
+            if !selectedRepositoryPaths.isEmpty {
+                Label("\(selectedRepositoryPaths.count) selected", systemImage: "checkmark.circle")
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(12)
             }
-
-            if isImporting {
-                HStack(spacing: 8) {
-                    ProgressView()
-                        .controlSize(.small)
-                    Text("Checking repositories…")
-                        .rbwmFont(size: 11)
-                        .foregroundStyle(Color.textSecondary)
-                }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 8)
-            }
-
             if let errorMessage {
-                Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .rbwmFont(size: 11)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .textSelection(.enabled)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 12)
+                Text(errorMessage).font(.caption).foregroundStyle(.orange).padding(10)
             }
+            if isImporting { ProgressView("Checking folders…").controlSize(.small).padding(10) }
         }
-        .frame(minWidth: 260, maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.sidePanelBackground)
-        .dropDestination(
-            for: URL.self,
-            action: { droppedURLs, _ in
-                addRepositories(droppedURLs)
-                return true
-            },
-            isTargeted: { isDropTargeted = $0 }
-        )
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: chooseRepositories) {
-                    Label("Add Folders", systemImage: "plus")
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.white)
+        .dropDestination(for: URL.self) { urls, _ in addRepositories(urls); return true }
+    }
+
+    private func sidebarCaption(_ title: String) -> some View {
+        Text(title.uppercased())
+            .rbwmFont(size: 10, weight: .bold)
+            .tracking(1.3)
+            .foregroundStyle(Color.textSecondary)
+            .padding(.horizontal, 10)
+            .padding(.top, 10)
+            .padding(.bottom, 3)
+    }
+
+    private func sidebarDestination(_ title: String, icon: String, selected: Bool,
+                                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: icon)
+                .rbwmFont(size: 12, weight: selected ? .semibold : .regular)
+                .foregroundStyle(selected ? Color.themeAccent : Color.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .background(selected ? Color.cardSelected : .clear, in: RoundedRectangle(cornerRadius: 9))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func shellFolderRow(_ folder: URL) -> some View {
+        HStack(spacing: 6) {
+            if selectingFolders {
+                Toggle("", isOn: Binding(
+                    get: { selectedRepositoryPaths.contains(folder.path) },
+                    set: { selected in
+                        if selected { selectedRepositoryPaths.insert(folder.path) }
+                        else { selectedRepositoryPaths.remove(folder.path) }
+                    }
+                ))
+                .toggleStyle(.checkbox)
+                .labelsHidden()
+            }
+            Button {
+                navigate(to: folder.path)
+            } label: {
+                HStack(spacing: 9) {
+                    Image(systemName: "folder")
+                        .foregroundStyle(Color.textSecondary)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(folder.lastPathComponent)
+                            .rbwmFont(size: 13, weight: activePage == folder.path ? .semibold : .medium)
+                            .foregroundStyle(Color.textPrimary)
+                            .lineLimit(1)
+                        if let status = repositoryStatuses[folder.path] {
+                            Text("\(status.branch ?? "Detached") · \(status.entries.isEmpty ? "Clean" : "\(status.entries.count) changes")")
+                                .font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1)
+                        } else {
+                            Text((folder.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath)
+                                .font(.caption).foregroundStyle(Color.textSecondary).lineLimit(1).truncationMode(.middle)
+                        }
+                    }
+                    Spacer(minLength: 0)
                 }
-                .disabled(isImporting)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                openWindow(value: RepositoryInfoWindow(root: folder))
+            } label: {
+                Image(systemName: "info.circle").foregroundStyle(Color.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .help("Repository information")
+            Menu {
+                repositoryActions(folder)
+            } label: {
+                Image(systemName: "ellipsis").foregroundStyle(Color.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .frame(width: 20)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 9)
+        .background(activePage == folder.path ? Color.cardSelected : .clear,
+                    in: RoundedRectangle(cornerRadius: 9))
+        .contextMenu { repositoryActions(folder) }
+    }
+
+    private var shellContent: some View {
+        Group {
+            if isHomePage(activePage) {
+                homeCanvas
+            } else if activePage == "recent" {
+                recentCanvas
+            } else {
+                repositoryDetail
             }
         }
+    }
+
+    private var homeMatches: [URL] {
+        let query = homeQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        return Array(repositories.filter {
+            $0.lastPathComponent.localizedCaseInsensitiveContains(query) ||
+                $0.path.localizedCaseInsensitiveContains(query)
+        }.prefix(6))
+    }
+
+    private var homeCanvas: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                VStack(alignment: .leading, spacing: 10) {
+                    NorthPoleEyebrow(title: "Workspace overview")
+                    Text("NorthPole Git")
+                        .rbwmFont(size: 38, weight: .bold)
+                        .foregroundStyle(Color.textPrimary)
+                    Text("Your local workspace for repositories, changes and branches.")
+                        .rbwmFont(size: 16)
+                        .foregroundStyle(Color.textSecondary)
+                    HStack(spacing: 9) {
+                        Button { chooseRepositories() } label: {
+                            Label("Add folders", systemImage: "folder.badge.plus")
+                        }
+                        .buttonStyle(NorthPoleActionStyle(prominent: true))
+                        Button { openWorkspaceInsights() } label: {
+                            Label("Workspace insights", systemImage: "square.grid.2x2")
+                        }
+                        .buttonStyle(NorthPoleActionStyle())
+                    }
+                    .padding(.top, 4)
+                }
+
+                HStack(spacing: 9) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary)
+                    TextField("Find a folder in this workspace", text: $homeQuery)
+                        .textFieldStyle(.plain)
+                        .rbwmTextInputShortcutScope()
+                        .onSubmit {
+                            if let match = homeMatches.first { navigate(to: match.path); homeQuery = "" }
+                        }
+                }
+                .padding(13)
+                .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 12))
+                .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Color.outline) }
+
+                if !homeQuery.isEmpty {
+                    if homeMatches.isEmpty { Text("No matching folders.").foregroundStyle(Color.textSecondary) }
+                    ForEach(homeMatches, id: \.path) { folder in
+                        Button { navigate(to: folder.path); homeQuery = "" } label: {
+                            Label(folder.lastPathComponent, systemImage: "folder")
+                                .frame(maxWidth: .infinity, alignment: .leading).padding(10)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(activeWorkspace?.name ?? "Workspace")
+                        .font(.system(size: 17, weight: .semibold))
+                    HStack(spacing: 10) {
+                        homeMetric("Folders", value: repositories.count, icon: "folder") {
+                            sidebarVisible = true
+                            sidebarSearchFocused = true
+                        }
+                        homeMetric("With changes", value: repositories.compactMap { repositoryStatuses[$0.path] }.filter { !$0.entries.isEmpty }.count,
+                                   icon: "doc.text") { openWorkspaceInsights() }
+                        homeMetric("Ahead of upstream", value: repositories.compactMap { repositoryStatuses[$0.path] }.filter { $0.ahead > 0 }.count,
+                                   icon: "arrow.up.circle") { openWorkspaceInsights() }
+                    }
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("Recently opened").font(.system(size: 17, weight: .semibold))
+                        Spacer()
+                        Button("View recent") { navigate(to: "recent") }.buttonStyle(.plain)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    let paths = (try? JSONDecoder().decode([String].self, from: Data(recentFoldersJSON.utf8))) ?? []
+                    let recent = paths.compactMap { path in repositories.first { $0.path == path } }
+                    if recent.isEmpty {
+                        Text("Folders you open will appear here.")
+                            .foregroundStyle(Color.textSecondary).padding(14)
+                    } else {
+                        ForEach(Array(recent.prefix(5)), id: \.path) { folder in shellFolderRow(folder) }
+                    }
+                }
+            }
+            .frame(maxWidth: 800, alignment: .leading)
+            .padding(28)
+            .frame(maxWidth: .infinity, alignment: .top)
+        }
+    }
+
+    private func homeMetric(_ title: String, value: Int, icon: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 8) {
+                Image(systemName: icon).foregroundStyle(Color.themeAccent)
+                Text("\(value)").rbwmFont(size: 27, weight: .bold).monospacedDigit()
+                Text(title).font(.caption).foregroundStyle(Color.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .modifier(NorthPoleSurface())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func homeAction(_ title: String, subtitle: String, icon: String,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Color.textSecondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.system(size: 14, weight: .semibold))
+                    Text(subtitle).font(.caption).foregroundStyle(Color.textSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(Color.textSecondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(14)
+            .modifier(NorthPoleSurface())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var recentCanvas: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Recent folders").font(.title.bold())
+                let paths = (try? JSONDecoder().decode([String].self, from: Data(recentFoldersJSON.utf8))) ?? []
+                let recent = paths.compactMap { path in repositories.first { $0.path == path } }
+                if recent.isEmpty { Text("Open a folder to see it here.").foregroundStyle(Color.textSecondary) }
+                ForEach(recent, id: \.path) { folder in shellFolderRow(folder) }
+            }
+            .padding(24)
+            .frame(maxWidth: 760, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, alignment: .top)
+    }
+
+    private func shellIcon(_ icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 11, weight: .medium))
+                .frame(width: 22, height: 22)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    private func railButton(_ icon: String, title: String, selected: Bool,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                .frame(width: 26, height: 26)
+                .foregroundStyle(selected ? Color.themeAccent : Color.textSecondary)
+                .background(selected ? Color.cardSelected : .clear,
+                            in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(title)
+        .accessibilityLabel(title)
+    }
+
+    private func isHomePage(_ page: String) -> Bool {
+        page == "home" || page.hasPrefix("home:")
+    }
+
+    private func tabTitle(_ tab: String) -> String {
+        if isHomePage(tab) { return "Home" }
+        return switch tab {
+        case "home": "Home"
+        case "recent": "Recent"
+        default: URL(fileURLWithPath: tab).lastPathComponent
+        }
+    }
+
+    private func tabIcon(_ tab: String) -> String {
+        if isHomePage(tab) { return "house" }
+        return switch tab {
+        case "home": "house"
+        case "recent": "clock"
+        default: "folder"
+        }
+    }
+
+    private func openWorkspaceInsights() {
+        openWindow(value: WorkspaceInsightsWindow(workspaceID: activeWorkspaceID))
+    }
+
+    private func navigate(to page: String) {
+        if !tabs.contains(page) { tabs.append(page) }
+        if activePage != page {
+            navigationHistory = Array(navigationHistory.prefix(historyIndex + 1)) + [page]
+            historyIndex = navigationHistory.count - 1
+        }
+        showPage(page)
+    }
+
+    private func showPage(_ page: String) {
+        activePage = page
+        guard repositories.contains(where: { $0.path == page }) else { return }
+        if isCompactViewport { sidebarVisible = false }
+        selectedRepositoryPath = page
+        var recent = (try? JSONDecoder().decode([String].self, from: Data(recentFoldersJSON.utf8))) ?? []
+        recent.removeAll { $0 == page }
+        recent.insert(page, at: 0)
+        if let data = try? JSONEncoder().encode(Array(recent.prefix(30))),
+           let json = String(data: data, encoding: .utf8) { recentFoldersJSON = json }
+    }
+
+    private func moveHistory(_ delta: Int) {
+        let index = historyIndex + delta
+        guard navigationHistory.indices.contains(index) else { return }
+        historyIndex = index
+        showPage(navigationHistory[index])
+    }
+
+    private func discardTabs(for paths: Set<String>) {
+        tabs.removeAll { paths.contains($0) }
+        navigationHistory.removeAll { paths.contains($0) }
+        if navigationHistory.isEmpty { navigationHistory = ["home"] }
+        historyIndex = min(historyIndex, navigationHistory.count - 1)
+        if paths.contains(activePage) { showPage(navigationHistory[historyIndex]) }
+    }
+
+    private func closeTab(_ page: String) {
+        tabs.removeAll { $0 == page }
+        navigationHistory = navigationHistory.filter { $0 != page }
+        historyIndex = max(0, navigationHistory.count - 1)
+        if navigationHistory.isEmpty { navigationHistory = ["home"]; historyIndex = 0 }
+        showPage(navigationHistory[historyIndex])
     }
 
     private var workspacePicker: some View {
@@ -346,53 +782,6 @@ struct NorthPoleMainView: View {
         .frame(width: 320)
     }
 
-    private var dropTarget: some View {
-        VStack(spacing: 6) {
-            Image(systemName: isDropTargeted ? "arrow.down.to.line" : "folder.badge.plus")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(Color.themeAccent)
-            Text(isDropTargeted ? "Release to add folders" : "Drop folders anywhere in this sidebar")
-                .rbwmFont(size: 11, weight: .semibold)
-                .multilineTextAlignment(.center)
-            Text("Git repositories and regular folders")
-                .rbwmFont(size: 10)
-                .foregroundStyle(Color.textSecondary)
-            Button("Choose Folders…", action: chooseRepositories)
-                .buttonStyle(.link)
-                .rbwmFont(size: 11, weight: .medium)
-                .disabled(isImporting)
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(
-            isDropTargeted ? Color.themeAccent.opacity(0.1) : Color.cardBackground,
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    isDropTargeted ? Color.themeAccent.opacity(0.7) : Color.primary.opacity(0.12),
-                    style: StrokeStyle(lineWidth: 1, dash: [5, 4])
-                )
-        }
-        .overlay(alignment: .topTrailing) {
-            Button {
-                dropTargetBannerDismissed = true
-            } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: 24, height: 24)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("Dismiss")
-            .accessibilityLabel("Dismiss drop folders banner")
-            .padding(4)
-        }
-        .accessibilityLabel("Drop one or more folders here")
-    }
-
     private var repositoryDetail: some View {
         Group {
             if let selectedRepository {
@@ -429,85 +818,20 @@ struct NorthPoleMainView: View {
         .background(Color.canvasBackground.ignoresSafeArea())
     }
 
-    private func repositoryRow(_ repository: URL, isNonGit: Bool) -> some View {
-        HStack(spacing: 10) {
-            Toggle("", isOn: Binding(
-                get: { selectedRepositoryPaths.contains(repository.path) },
-                set: { isSelected in
-                    if isSelected {
-                        selectedRepositoryPaths.insert(repository.path)
-                    } else {
-                        selectedRepositoryPaths.remove(repository.path)
-                    }
-                }
-            ))
-            .toggleStyle(.checkbox)
-            .labelsHidden()
-            .fixedSize()
-            .accessibilityLabel("Select \(repository.lastPathComponent) for batch actions")
-            Button {
-                selectedRepositoryPath = repository.path
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "folder.fill")
-                        .foregroundStyle(Color.themeAccent)
-                        .frame(width: 20)
-                    if isNonGit {
-                        Circle()
-                            .fill(Color.red)
-                            .frame(width: 8, height: 8)
-                            .help("Git is not initialized for this folder")
-                            .accessibilityLabel("Not a Git repository")
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(repository.lastPathComponent)
-                            .rbwmFont(size: 12, weight: .semibold)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Text((repository.path as NSString).abbreviatingWithTildeInPath)
-                            .rbwmFont(size: 10)
-                            .foregroundStyle(Color.textSecondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                    }
-                    Spacer(minLength: 4)
-                }
-                .contentShape(Rectangle())
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .buttonStyle(.plain)
-            .help("Activate \(repository.lastPathComponent)")
-            .accessibilityLabel("Activate \(repository.lastPathComponent)")
-            Menu {
-                repositoryActions(repository)
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(Color.textSecondary)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .help("Repository actions")
-            .accessibilityLabel("Actions for \(repository.lastPathComponent)")
-        }
-        .padding(.vertical, 3)
-        .contentShape(Rectangle())
-    }
-
-    private func repositoryListRow(_ repository: URL) -> some View {
-        repositoryRow(repository, isNonGit: nonGitRepositoryPaths.contains(repository.path))
-            .listRowBackground(
-                selectedRepositoryPath == repository.path ? Color.cardSelected : Color.clear
-            )
-            .contextMenu {
-                repositoryActions(repository)
-            }
-    }
-
     @ViewBuilder
     private func repositoryActions(_ repository: URL) -> some View {
+        Button("Repository information", systemImage: "info.circle") {
+            openWindow(value: RepositoryInfoWindow(root: repository))
+        }
+        if !nonGitRepositoryPaths.contains(repository.path) {
+            Button("Publish to GitHub…", systemImage: "arrow.up.to.line") {
+                openWindow(value: RepositoryPublishWindow(root: repository))
+            }
+            Button("Open in external GW", systemImage: "macwindow") {
+                openWindow(value: GitWorkspaceWindow(root: repository))
+            }
+            Divider()
+        }
         if nonGitRepositoryPaths.contains(repository.path) {
             Button("Initialize Git", systemImage: "arrow.triangle.branch") {
                 openWindow(value: GitInitializationWindow(root: repository))
@@ -781,6 +1105,7 @@ struct NorthPoleMainView: View {
                 selectedRepositoryPath = first.path
             }
             persistRepositories()
+            await refreshRepositoryKinds()
             errorMessage = failures.isEmpty ? nil : failures.joined(separator: "\n")
             isImporting = false
         }
@@ -794,10 +1119,12 @@ struct NorthPoleMainView: View {
 
     private func refreshRepositoryKind(at folder: URL) async {
         do {
-            if try await GitService().status(for: folder) == nil {
-                nonGitRepositoryPaths.insert(folder.standardizedFileURL.path)
-            } else {
+            if let status = try await GitService().status(for: folder) {
+                repositoryStatuses[folder.standardizedFileURL.path] = status
                 nonGitRepositoryPaths.remove(folder.standardizedFileURL.path)
+            } else {
+                repositoryStatuses.removeValue(forKey: folder.standardizedFileURL.path)
+                nonGitRepositoryPaths.insert(folder.standardizedFileURL.path)
             }
         } catch {
             nonGitRepositoryPaths.insert(folder.standardizedFileURL.path)
@@ -806,6 +1133,8 @@ struct NorthPoleMainView: View {
 
     private func removeRepository(_ repository: URL) {
         repositories.removeAll { $0.path == repository.path }
+        discardTabs(for: [repository.path])
+        repositoryStatuses.removeValue(forKey: repository.path)
         selectedRepositoryPaths.remove(repository.path)
         if selectedRepositoryPath == repository.path {
             selectedRepositoryPath = repositories.first?.path
@@ -816,6 +1145,8 @@ struct NorthPoleMainView: View {
     private func removeRepositories(_ selectedRepositories: [URL]) {
         let paths = Set(selectedRepositories.map(\.path))
         repositories.removeAll { paths.contains($0.path) }
+        discardTabs(for: paths)
+        for path in paths { repositoryStatuses.removeValue(forKey: path) }
         selectedRepositoryPaths.subtract(paths)
         if let selected = selectedRepositoryPath, paths.contains(selected) {
             selectedRepositoryPath = repositories.first?.path
@@ -850,6 +1181,13 @@ struct NorthPoleMainView: View {
 
         let oldPath = oldRoot.path
         let newPath = newRoot.path
+        func updatedTab(_ path: String) -> String {
+            Self.renamedPath(path, from: oldPath, to: newPath) ?? path
+        }
+        tabs = tabs.map(updatedTab)
+        navigationHistory = navigationHistory.map(updatedTab)
+        activePage = updatedTab(activePage)
+        repositoryStatuses.removeValue(forKey: oldPath)
         repositories = repositories.map { repository in
             let path = Self.renamedPath(repository.path, from: oldPath, to: newPath)
             return path.map { URL(fileURLWithPath: $0, isDirectory: true) } ?? repository
@@ -1025,3 +1363,69 @@ private struct FolderRenameSheet: View {
     }
 }
 
+
+struct ShellWindowDragRegion: NSViewRepresentable {
+    func makeNSView(context: Context) -> ShellDragView { ShellDragView() }
+    func updateNSView(_ view: ShellDragView, context: Context) {}
+}
+
+final class ShellDragView: NSView {
+    override var mouseDownCanMoveWindow: Bool { true }
+    override func mouseDown(with event: NSEvent) {
+        window?.performDrag(with: event)
+    }
+}
+
+/// Positions native window controls within the shell header.
+struct TrafficLightAlignment: NSViewRepresentable {
+    func makeNSView(context: Context) -> TrafficLightAlignmentView { TrafficLightAlignmentView() }
+    func updateNSView(_ view: TrafficLightAlignmentView, context: Context) { view.scheduleAlignment() }
+}
+
+final class TrafficLightAlignmentView: NSView {
+    private var alignmentPending = false
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResizeNotification, object: nil)
+        if let window {
+            NotificationCenter.default.addObserver(self, selector: #selector(windowResized),
+                name: NSWindow.didResizeNotification, object: window)
+        }
+        scheduleAlignment()
+    }
+
+    @objc private func windowResized() { scheduleAlignment() }
+
+    override func layout() {
+        super.layout()
+        scheduleAlignment()
+    }
+
+    func scheduleAlignment() {
+        guard !alignmentPending else { return }
+        alignmentPending = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.alignmentPending = false
+            self.alignButtons()
+        }
+    }
+
+    private func alignButtons() {
+        guard let window else { return }
+        let kinds: [NSWindow.ButtonType] = [.closeButton, .miniaturizeButton, .zoomButton]
+        for (index, kind) in kinds.enumerated() {
+            guard let button = window.standardWindowButton(kind), let parent = button.superview else { continue }
+            let screenCenter = NSPoint(
+                x: window.frame.minX + ShellRailMetrics.trafficLightInset + CGFloat(index) * ShellRailMetrics.trafficLightSpacing,
+                y: window.frame.maxY - ShellRailMetrics.thickness / 2
+            )
+            let center = parent.convert(window.convertPoint(fromScreen: screenCenter), from: nil)
+            let origin = NSPoint(x: center.x - button.frame.width / 2, y: center.y - button.frame.height / 2)
+            if abs(button.frame.minX - origin.x) > 0.5 || abs(button.frame.minY - origin.y) > 0.5 {
+                button.setFrameOrigin(origin)
+            }
+        }
+    }
+}

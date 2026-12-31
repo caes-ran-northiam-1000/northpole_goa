@@ -13,7 +13,7 @@ struct TerminalDrawer: View {
             HStack(spacing: 8) {
                 Image(systemName: "terminal")
                 Text("RBWM Terminal").rbwmFont(size: 17, weight: .semibold)
-                Text("Local shell").rbwmFont(size: 12).foregroundStyle(.secondary)
+                Text("Local shell").rbwmFont(size: 12).foregroundStyle(Color.textSecondary)
                 Spacer()
                 Button(action: onClose) {
                     Image(systemName: "xmark")
