@@ -200,6 +200,11 @@
 		111111111111111111111101 /* WorkspaceCommandCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222201 /* WorkspaceCommandCenterView.swift */; };
 		111111111111111111111102 /* RepositoryCollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222202 /* RepositoryCollectionsView.swift */; };
 		111111111111111111111103 /* RepositoryDiscoverySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222203 /* RepositoryDiscoverySheet.swift */; };
+		A10100000000000000000001 /* GitChangeReviewService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000001 /* GitChangeReviewService.swift */; };
+		A10100000000000000000002 /* GitHunkReviewSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000002 /* GitHunkReviewSheet.swift */; };
+		A10100000000000000000003 /* GitCommitComposerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000003 /* GitCommitComposerSheet.swift */; };
+		A10100000000000000000004 /* GitBranchComparisonSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000004 /* GitBranchComparisonSheet.swift */; };
+		A10100000000000000000005 /* GitConflictResolutionSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10100000000000000000005 /* GitConflictResolutionSheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -397,6 +402,11 @@
 		222222222222222222222201 /* WorkspaceCommandCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceCommandCenterView.swift; sourceTree = "<group>"; };
 		222222222222222222222202 /* RepositoryCollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryCollectionsView.swift; sourceTree = "<group>"; };
 		222222222222222222222203 /* RepositoryDiscoverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryDiscoverySheet.swift; sourceTree = "<group>"; };
+		B10100000000000000000001 /* GitChangeReviewService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitChangeReviewService.swift; sourceTree = "<group>"; };
+		B10100000000000000000002 /* GitHunkReviewSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHunkReviewSheet.swift; sourceTree = "<group>"; };
+		B10100000000000000000003 /* GitCommitComposerSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitCommitComposerSheet.swift; sourceTree = "<group>"; };
+		B10100000000000000000004 /* GitBranchComparisonSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitBranchComparisonSheet.swift; sourceTree = "<group>"; };
+		B10100000000000000000005 /* GitConflictResolutionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitConflictResolutionSheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -454,6 +464,10 @@
 				90BA0E7257C5190C04578D0C /* ViewOptionsPopover.swift */,
 				41619CF240C9A7CB7B96CB9D /* WorkspaceToolsSheet.swift */,
 				4EFF5D1B166C8A1153A8366A /* ZipArchiveBrowserSheet.swift */,
+				B10100000000000000000002 /* GitHunkReviewSheet.swift */,
+				B10100000000000000000003 /* GitCommitComposerSheet.swift */,
+				B10100000000000000000004 /* GitBranchComparisonSheet.swift */,
+				B10100000000000000000005 /* GitConflictResolutionSheet.swift */,
 			);
 			path = Panels;
 			sourceTree = "<group>";
@@ -672,6 +686,7 @@
 				18BC1407AA8C12B51A7BDC9B /* ThumbnailService.swift */,
 				2B2EB55180B003CA8FBC0179 /* ViewProfileStore.swift */,
 				0F183F535C24999A675874F7 /* WorkspaceStore.swift */,
+				B10100000000000000000001 /* GitChangeReviewService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -1006,6 +1021,11 @@
 				111111111111111111111101 /* WorkspaceCommandCenterView.swift in Sources */,
 				111111111111111111111102 /* RepositoryCollectionsView.swift in Sources */,
 				111111111111111111111103 /* RepositoryDiscoverySheet.swift in Sources */,
+				A10100000000000000000001 /* GitChangeReviewService.swift in Sources */,
+				A10100000000000000000002 /* GitHunkReviewSheet.swift in Sources */,
+				A10100000000000000000003 /* GitCommitComposerSheet.swift in Sources */,
+				A10100000000000000000004 /* GitBranchComparisonSheet.swift in Sources */,
+				A10100000000000000000005 /* GitConflictResolutionSheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
