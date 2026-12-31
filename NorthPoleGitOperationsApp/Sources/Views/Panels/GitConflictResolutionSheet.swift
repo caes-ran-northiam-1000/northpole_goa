@@ -16,8 +16,16 @@ struct GitConflictResolutionSheet: View {
     @State private var working = false
     @State private var pendingSide: GitConflictSide?
     @State private var showingAbortConfirmation = false
+    @State private var showingUnresolvedMarkersConfirmation = false
     @State private var errorMessage: String?
     private let service = GitService()
+
+    private var hasConflictMarkers: Bool {
+        guard let workingContent else { return false }
+        return workingContent.components(separatedBy: .newlines).contains {
+            $0.hasPrefix("<<<<<<< ") || $0 == "=======" || $0.hasPrefix(">>>>>>> ")
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -68,7 +76,11 @@ struct GitConflictResolutionSheet: View {
                 .buttonStyle(.borderless)
                 .disabled(working)
                 Button("Mark resolved & stage") {
-                    Task { await markResolved() }
+                    if hasConflictMarkers {
+                        showingUnresolvedMarkersConfirmation = true
+                    } else {
+                        Task { await markResolved() }
+                    }
                 }
                 .disabled(working || loading)
                 Button("Use current") {
@@ -102,6 +114,18 @@ struct GitConflictResolutionSheet: View {
             Button("Cancel", role: .cancel) { pendingSide = nil }
         } message: {
             Text("The current working-file contents will be replaced. You can still inspect and edit the chosen result afterwards.")
+        }
+        .confirmationDialog(
+            "Conflict markers remain in the working file. Stage it anyway?",
+            isPresented: $showingUnresolvedMarkersConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Stage anyway", role: .destructive) {
+                Task { await markResolved() }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Git will consider this file resolved even though marker lines remain. Use this only when those markers are intentional text.")
         }
         .confirmationDialog("Abort the current merge?", isPresented: $showingAbortConfirmation) {
             Button("Abort merge", role: .destructive) {
