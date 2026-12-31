@@ -1,12 +1,6 @@
 import AppKit
 import SwiftUI
 
-private struct GitBranchComparisonTarget: Identifiable {
-    let base: GitBranch
-    let compare: GitBranch
-    var id: String { "\(base.fullName)::\(compare.fullName)" }
-}
-
 // swiftlint:disable:next type_body_length
 struct GitBranchesPanel: View {
     let status: GitStatus
@@ -29,7 +23,6 @@ struct GitBranchesPanel: View {
     @State private var comparisonErrors: [String: String] = [:]
     @State private var loadingComparisonIDs: Set<String> = []
     @State private var comparisonRequestIDs: [String: UUID] = [:]
-    @State private var comparisonTarget: GitBranchComparisonTarget?
     @State private var worktrees: [GitWorktree] = []
     @State private var worktreePath = ""
     @State private var worktreeBranch = ""
@@ -153,16 +146,15 @@ struct GitBranchesPanel: View {
         .onChange(of: status.root.standardizedFileURL.path) { _, _ in
             invalidateGitHubStatusRequest()
         }
-        .sheet(item: $comparisonTarget) { target in
-            GitBranchComparisonSheet(
-                base: target.base,
-                compare: target.compare,
-                root: status.root,
-                gitOverridePath: gitOverridePath
-            )
-        }
         .sheet(item: $activeSheet) { sheet in
             switch sheet {
+            case .compare(let base, let compare):
+                GitBranchComparisonSheet(
+                    base: base,
+                    compare: compare,
+                    root: status.root,
+                    gitOverridePath: gitOverridePath
+                )
             case .bring(let target):
                 BringBranchesSheet(
                     target: target,
@@ -631,7 +623,7 @@ struct GitBranchesPanel: View {
                 ForEach(comparisonsByBranch[branch.id] ?? []) { comparison in
                     Button {
                         guard let other = localBranches.first(where: { $0.name == comparison.branchName }) else { return }
-                        comparisonTarget = GitBranchComparisonTarget(base: branch, compare: other)
+                        activeSheet = .compare(branch, other)
                     } label: {
                         HStack(spacing: 6) {
                             Text("Review vs \(comparison.branchName)")
@@ -921,6 +913,7 @@ struct GitBranchesPanel: View {
 }
 
 private enum BranchSheet: Identifiable {
+    case compare(GitBranch, GitBranch)
     case bring(GitBranch)
     case rename(GitBranch)
     case upstream(GitBranch)
@@ -929,6 +922,7 @@ private enum BranchSheet: Identifiable {
 
     var id: String {
         switch self {
+        case .compare(let base, let compare): "compare-\(base.id)-\(compare.id)"
         case .bring(let branch): "bring-\(branch.id)"
         case .rename(let branch): "rename-\(branch.id)"
         case .upstream(let branch): "upstream-\(branch.id)"
