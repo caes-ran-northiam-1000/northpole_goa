@@ -3,10 +3,31 @@ import Foundation
 import Security
 
 struct GitHubConnection: Equatable, Sendable {
-    let accountLogin: String?
+    static let requiredScopes: Set<String> = ["repo", "read:user", "workflow"]
 
-    init(accountLogin: String? = nil) {
+    let accountLogin: String?
+    let grantedScopes: Set<String>?
+
+    init(accountLogin: String? = nil, grantedScopes: Set<String>? = nil) {
         self.accountLogin = accountLogin
+        self.grantedScopes = grantedScopes
+    }
+
+    var missingScopes: Set<String> {
+        guard let grantedScopes else { return Self.requiredScopes }
+        return Self.requiredScopes.subtracting(grantedScopes)
+    }
+
+    var needsPermissionRefresh: Bool {
+        !missingScopes.isEmpty
+    }
+
+    var permissionRefreshReason: String? {
+        guard needsPermissionRefresh else { return nil }
+        guard grantedScopes != nil else {
+            return "This saved Keychain credential predates permission tracking. Reconnect to replace it with a grant that includes repo, read:user, and workflow."
+        }
+        return "The saved GitHub grant is missing: \(missingScopes.sorted().joined(separator: ", ")). Reconnect to refresh its permissions."
     }
 }
 
@@ -14,11 +35,18 @@ struct GitHubCredential: Codable, Equatable, Sendable {
     let login: String
     let token: String
     let accountLogin: String?
+    let grantedScopes: Set<String>?
 
-    init(login: String, token: String, accountLogin: String? = nil) {
+    init(
+        login: String,
+        token: String,
+        accountLogin: String? = nil,
+        grantedScopes: Set<String>? = nil
+    ) {
         self.login = login
         self.token = token
         self.accountLogin = accountLogin
+        self.grantedScopes = grantedScopes
     }
 }
 
@@ -115,7 +143,10 @@ enum GitHubCredentialStore {
     static func currentConnection() throws -> GitHubConnection? {
         guard let credential = try credential() else { return nil }
         guard !credential.token.isEmpty else { throw GitHubConnectionError.credentialUnavailable }
-        return GitHubConnection(accountLogin: credential.accountLogin)
+        return GitHubConnection(
+            accountLogin: credential.accountLogin,
+            grantedScopes: credential.grantedScopes
+        )
     }
 
     static func credential() throws -> GitHubCredential? {
@@ -249,14 +280,19 @@ actor GitHubOAuthService {
             let grantedScopes = Set(
                 (response.scope ?? "").split { $0 == " " || $0 == "," }.map(String.init)
             )
-            guard grantedScopes == Set(["repo", "read:user", "workflow"]) else {
+            guard grantedScopes == GitHubConnection.requiredScopes else {
                 throw GitHubConnectionError.unexpectedScope
             }
             let accountLogin = try await fetchAccountLogin(token: token)
             try saveCredential(
-                GitHubCredential(login: "x-access-token", token: token, accountLogin: accountLogin)
+                GitHubCredential(
+                    login: "x-access-token",
+                    token: token,
+                    accountLogin: accountLogin,
+                    grantedScopes: grantedScopes
+                )
             )
-            return GitHubConnection(accountLogin: accountLogin)
+            return GitHubConnection(accountLogin: accountLogin, grantedScopes: grantedScopes)
         }
         throw GitHubConnectionError.expired
     }

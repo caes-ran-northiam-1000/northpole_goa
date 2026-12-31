@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		C10100000000000000000001 /* GitRemoteSyncPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20100000000000000000001 /* GitRemoteSyncPanel.swift */; };
+		C10100000000000000000002 /* GitRemoteSyncService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C20100000000000000000002 /* GitRemoteSyncService.swift */; };
+
 		00DACA801129020E42AC2FE8 /* Metrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C486151AEEF4B6E95343CFE /* Metrics.swift */; };
 		02A05B706C0BCDCB91A051B0 /* ActivityLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 309BE9B92C9161168AE484DC /* ActivityLog.swift */; };
 		04CC71C9F4C69CCA25168BF7 /* GitDetailSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB4D2EFA403753F86ECDFF9 /* GitDetailSheets.swift */; };
@@ -208,6 +211,9 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		C20100000000000000000001 /* GitRemoteSyncPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRemoteSyncPanel.swift; sourceTree = "<group>"; };
+		C20100000000000000000002 /* GitRemoteSyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitRemoteSyncService.swift; sourceTree = "<group>"; };
+
 		01D12711D9081C1863663EB8 /* FileItemAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileItemAction.swift; sourceTree = "<group>"; };
 		02F424ADC98A62CA3104140F /* FileItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileItem.swift; sourceTree = "<group>"; };
 		07B46522FB2DF6DB511FA6B4 /* FileUndoCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileUndoCoordinator.swift; sourceTree = "<group>"; };
@@ -454,6 +460,7 @@
 				1B622AEA4047777B97F0495D /* GitHighlightedDiffView.swift */,
 				46655A0E6A6CFB22DC93324E /* GitHistoryPanel.swift */,
 				C64EBB8FB06DCD001EB3F0DC /* GitMoreOperationsPanel.swift */,
+				C20100000000000000000001 /* GitRemoteSyncPanel.swift */,
 				2AF7168722F57464454FBC0B /* GitMyRepositoriesPanel.swift */,
 				49C66ABAC56E6E0326AF3962 /* GitPanel.swift */,
 				59E3441B8CF6BD7F9DE98849 /* InfoInspector.swift */,
@@ -658,6 +665,7 @@
 				A6ADDC6D22005E047C0B67B3 /* GitHubStatusService.swift */,
 				0A8EAF41C9E776BFB8B3BC21 /* GitRepositoryStateBroker.swift */,
 				E672BD485EFBE89B3B1A4234 /* GitService.swift */,
+				C20100000000000000000002 /* GitRemoteSyncService.swift */,
 				2236979CCBDE74633D84A6F8 /* GitService+RemoteBranches.swift */,
 				9EBE325D7BB1A05E002966D4 /* GitWorktreeService.swift */,
 				BC66C76F5DAF4566364A9A04 /* LargeTextFileService.swift */,
@@ -924,11 +932,13 @@
 				DBC3B87150EDAC58C38CEEEC /* GitInitializationFlow.swift in Sources */,
 				AEE866049FFACBDDF196D02E /* GitModels.swift in Sources */,
 				7D101E7C7FADB24C88EAF2DB /* GitMoreOperationsPanel.swift in Sources */,
+				C10100000000000000000001 /* GitRemoteSyncPanel.swift in Sources */,
 				8DFEC97F37E946D9ABF0FC34 /* GitMyRepositoriesPanel.swift in Sources */,
 				99184FFC9DFD669A32CEB31F /* GitPanel.swift in Sources */,
 				5EA3873B62482A9508829F43 /* GitRepositoryStateBroker.swift in Sources */,
 				5D68400B7DAD94571C8AE15A /* GitService+RemoteBranches.swift in Sources */,
 				EE5803F9D10B834F904F6CDF /* GitService.swift in Sources */,
+				C10100000000000000000002 /* GitRemoteSyncService.swift in Sources */,
 				1DEB61E665B1945BF9B930B5 /* GitWorkspaceWindow.swift in Sources */,
 				451DA5F85E3E989033BE9803 /* GitWorktreeService.swift in Sources */,
 				19281B8CC87CAA977D2DA0E5 /* GridContentView.swift in Sources */,

@@ -35,6 +35,15 @@ struct GitHubConnectionSettings: View {
                         .controlSize(.small)
                         .disabled(isConnecting)
                 }
+                if let refreshReason = connection.permissionRefreshReason {
+                    Label("Reconnect required for current GitHub permissions", systemImage: "exclamationmark.lock.fill")
+                        .rbwmFont(size: 11, weight: .semibold)
+                        .foregroundStyle(Color.orange)
+                    Text(refreshReason)
+                        .rbwmFont(size: 11)
+                        .foregroundStyle(Color.textSecondary)
+                        .textSelection(.enabled)
+                }
                 if connection.accountLogin == nil {
                     Button("Reconnect to identify account", action: connect)
                         .buttonStyle(.bordered)

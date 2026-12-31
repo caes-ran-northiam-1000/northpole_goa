@@ -49,6 +49,17 @@ struct GitPanel: View {
                     onRefresh: refresh
                 )
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
+            } else if selectedSection == .sync, let status {
+                GitRemoteSyncPanel(
+                    status: status,
+                    branches: branches,
+                    remotes: remotes,
+                    githubConnection: githubConnection,
+                    githubConnectionError: githubConnectionError,
+                    gitOverridePath: gitOverridePath,
+                    onRefresh: refresh
+                )
+                .transition(.opacity.combined(with: .move(edge: .bottom)))
             } else if let status {
                 if selectedSection == .branches {
                     GitBranchesPanel(
@@ -734,6 +745,7 @@ struct GitPanel: View {
 private enum GitPanelSection: String, CaseIterable, Hashable, Identifiable {
     case changes
     case branches
+    case sync
     case history
     case myRepo
     case moreOperations
@@ -744,6 +756,7 @@ private enum GitPanelSection: String, CaseIterable, Hashable, Identifiable {
         switch self {
         case .changes: "Changes"
         case .branches: "Branches"
+        case .sync: "Sync"
         case .history: "History"
         case .myRepo: "My Repo"
         case .moreOperations: "More operations"

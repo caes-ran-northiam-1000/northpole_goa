@@ -53,7 +53,7 @@ enum GitHubStatusError: LocalizedError, Equatable {
         switch self {
         case .unsupportedRemote: "The active branch does not have a supported github.com remote."
         case .missingCredential: "Connect GitHub in Settings to check pull requests and CI status."
-        case .accessDenied: "GitHub denied access. The existing OAuth grant is limited to its current permissions; RBWM will not request broader scopes automatically."
+        case .accessDenied: "GitHub denied access. Reconnect in Settings → Git & GitHub and approve repo, read:user, and workflow. NorthPole will not expand permissions without your approval."
         case .rateLimited: "GitHub's API rate limit has been reached. Try again later."
         case .server(let status): "GitHub returned an unexpected HTTP status (\(status))."
         case .invalidResponse: "GitHub returned an unreadable pull-request or check response."
