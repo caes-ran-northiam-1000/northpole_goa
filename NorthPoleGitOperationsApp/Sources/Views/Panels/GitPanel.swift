@@ -22,6 +22,7 @@ struct GitPanel: View {
     @State private var pendingTrackedDiscard: GitEntry?
     @State private var pendingUntrackedTrash: GitEntry?
     @State private var selectedDiffRequest: GitFileDiffRequest?
+    @State private var activeSheet: GitPanelSheetRequest?
     @AppStorage("rbwm.git.diff.presentation") private var diffPresentationRaw = GitDiffPresentation.inline.rawValue
     @Environment(\.openWindow) private var openWindow
     @Environment(\.undoManager) private var undoManager
@@ -190,7 +191,20 @@ struct GitPanel: View {
                                             }
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             Spacer(minLength: 4)
+                                            if entry.isConflicted {
+                                                Button("Resolve…") {
+                                                    activeSheet = .conflict(entry: entry, root: status.root)
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .disabled(isBusy)
+                                            }
                                             if entry.isUntracked || entry.worktree != nil {
+                                                Button("Hunks") {
+                                                    activeSheet = .hunks(entry: entry, root: status.root, scope: .unstaged)
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .disabled(isBusy || entry.isConflicted)
+                                                .help("Review and stage selected diff hunks")
                                                 Button("Stage") {
                                                     Task {
                                                         _ = await perform {
@@ -206,6 +220,15 @@ struct GitPanel: View {
                                                 .disabled(isBusy)
                                             }
                                             if entry.index != nil {
+                                                Button {
+                                                    activeSheet = .hunks(entry: entry, root: status.root, scope: .staged)
+                                                } label: {
+                                                    Image(systemName: "square.stack.3d.up")
+                                                }
+                                                .buttonStyle(.borderless)
+                                                .disabled(isBusy || entry.isConflicted)
+                                                .help("Review and unstage selected diff hunks")
+                                                .accessibilityLabel("Review staged hunks for \(entry.path)")
                                                 Button("Unstage") {
                                                     Task {
                                                         _ = await perform {
@@ -260,27 +283,27 @@ struct GitPanel: View {
                                     }
                                 }
                             }
-                            TextField("Commit message", text: $commitMessage)
-                                .rbwmTextInputShortcutScope()
-                                .textFieldStyle(.roundedBorder)
-                            Button("Commit staged changes") {
-                                Task {
-                                    if await perform({
-                                        try await service.commit(
-                                            commitMessage,
-                                            in: status.root,
-                                            overridePath: gitOverridePath
-                                        )
-                                    }) {
-                                        commitMessage = ""
-                                    }
+                            let stagedEntries = status.entries.filter { $0.index != nil }
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text("Commit preparation")
+                                        .rbwmFont(size: 13, weight: .semibold)
+                                    Text("\(stagedEntries.count) staged files ready · \(status.entries.filter { $0.worktree != nil || $0.isUntracked }.count) unstaged")
+                                        .rbwmFont(size: 11)
+                                        .foregroundStyle(Color.textSecondary)
                                 }
+                                Spacer()
+                                Button {
+                                    activeSheet = .commit(root: status.root, branch: status.branch, entries: stagedEntries)
+                                } label: {
+                                    Label("Compose commit…", systemImage: "square.and.pencil")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(stagedEntries.isEmpty || isBusy || stagedEntries.contains(where: \.isConflicted))
+                                .accessibilityIdentifier("git.commit.compose")
                             }
-                            .disabled(
-                                commitMessage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                    || !status.entries.contains(where: { $0.index != nil })
-                                    || isBusy
-                            )
+                            .padding(12)
+                            .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 12))
                             LazyVGrid(
                                 columns: [GridItem(.adaptive(minimum: 112), alignment: .leading)],
                                 alignment: .leading,
@@ -375,6 +398,33 @@ struct GitPanel: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(isStandalone ? Color.canvasBackground : Color.sidePanelBackground)
         .rbwmAnimate(selectedDiffRequest?.id ?? "", using: RBWMMotion.disclosure)
+        .sheet(item: $activeSheet) { request in
+            switch request {
+            case .hunks(let entry, let root, let scope):
+                GitHunkReviewSheet(
+                    entry: entry,
+                    root: root,
+                    scope: scope,
+                    gitOverridePath: gitOverridePath,
+                    onApplied: { Task { await refresh() } }
+                )
+            case .commit(let root, let branch, let entries):
+                GitCommitComposerSheet(
+                    root: root,
+                    branch: branch,
+                    stagedEntries: entries,
+                    gitOverridePath: gitOverridePath,
+                    onCommitted: { await refresh() }
+                )
+            case .conflict(let entry, let root):
+                GitConflictResolutionSheet(
+                    entry: entry,
+                    root: root,
+                    gitOverridePath: gitOverridePath,
+                    onResolved: { await refresh() }
+                )
+            }
+        }
         .confirmationDialog(
             "Discard unstaged changes to \(pendingTrackedDiscard?.path ?? "this file")?",
             isPresented: Binding(
@@ -710,6 +760,25 @@ private struct GitPanelSnapshot {
     let status: GitStatus?
     let branches: [GitBranch]
     let remotes: [String]
+}
+
+
+
+private enum GitPanelSheetRequest: Identifiable {
+    case hunks(entry: GitEntry, root: URL, scope: GitDiffScope)
+    case commit(root: URL, branch: String?, entries: [GitEntry])
+    case conflict(entry: GitEntry, root: URL)
+
+    var id: String {
+        switch self {
+        case .hunks(let entry, let root, let scope):
+            "\(root.standardizedFileURL.path):\(entry.path):\(scope.rawValue)"
+        case .commit(let root, _, _):
+            "commit:\(root.standardizedFileURL.path)"
+        case .conflict(let entry, let root):
+            "conflict:\(root.standardizedFileURL.path):\(entry.path)"
+        }
+    }
 }
 
 #if DEBUG
