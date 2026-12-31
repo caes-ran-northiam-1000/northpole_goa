@@ -197,6 +197,9 @@
 		FE8153E17D86D34993AED07E /* TabModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B4EE0B0E4B9CABC68DF87 /* TabModel.swift */; };
 		FEAFDF2DB91E8A28A88AFC6C /* SessionRecoveryCopyWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D018523E2713A90E033FD3 /* SessionRecoveryCopyWriter.swift */; };
 		FF936D8EA821DC3A1B4D3149 /* DuplicateFileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBE1CC59ACA95C640B87FF0 /* DuplicateFileService.swift */; };
+		111111111111111111111101 /* WorkspaceCommandCenterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222201 /* WorkspaceCommandCenterView.swift */; };
+		111111111111111111111102 /* RepositoryCollectionsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222202 /* RepositoryCollectionsView.swift */; };
+		111111111111111111111103 /* RepositoryDiscoverySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 222222222222222222222203 /* RepositoryDiscoverySheet.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -391,6 +394,9 @@
 		FEF638EBAD6E45AE136B3572 /* OperationHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OperationHistoryStore.swift; sourceTree = "<group>"; };
 		FFA6F44A7445B108E42B1087 /* Extensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
 		FFEA0F9F971C9F3A5967C8BC /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; path = Localizable.strings; sourceTree = "<group>"; };
+		222222222222222222222201 /* WorkspaceCommandCenterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceCommandCenterView.swift; sourceTree = "<group>"; };
+		222222222222222222222202 /* RepositoryCollectionsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryCollectionsView.swift; sourceTree = "<group>"; };
+		222222222222222222222203 /* RepositoryDiscoverySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RepositoryDiscoverySheet.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -590,6 +596,9 @@
 				D1FCFDA1A4DA2D32A51AEAFF /* StoreNoticeBanner.swift */,
 				F540110F265F855E84FBB871 /* TabBar.swift */,
 				C2CCD4C51EFF97308B008BE6 /* WorkspaceInsightsView.swift */,
+				222222222222222222222201 /* WorkspaceCommandCenterView.swift */,
+				222222222222222222222202 /* RepositoryCollectionsView.swift */,
+				222222222222222222222203 /* RepositoryDiscoverySheet.swift */,
 			);
 			path = Shell;
 			sourceTree = "<group>";
@@ -994,6 +1003,9 @@
 				82E37127A258FDD29E8C85C6 /* WorkspaceStore.swift in Sources */,
 				4807D24E68F3DAC055989122 /* WorkspaceToolsSheet.swift in Sources */,
 				37EE09B1EF887AE5BB6A47EA /* ZipArchiveBrowserSheet.swift in Sources */,
+				111111111111111111111101 /* WorkspaceCommandCenterView.swift in Sources */,
+				111111111111111111111102 /* RepositoryCollectionsView.swift in Sources */,
+				111111111111111111111103 /* RepositoryDiscoverySheet.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
