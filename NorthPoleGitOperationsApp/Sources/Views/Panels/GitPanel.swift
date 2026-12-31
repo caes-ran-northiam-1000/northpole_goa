@@ -216,7 +216,7 @@ struct GitPanel: View {
                                                     }
                                                 }
                                                 .buttonStyle(.borderless)
-                                                .disabled(isBusy)
+                                                .disabled(isBusy || entry.isConflicted)
                                             }
                                             if entry.index != nil {
                                                 Button {
@@ -240,7 +240,7 @@ struct GitPanel: View {
                                                     }
                                                 }
                                                 .buttonStyle(.borderless)
-                                                .disabled(isBusy)
+                                                .disabled(isBusy || entry.isConflicted)
                                             }
                                             Menu {
                                                 if entry.isUntracked {
