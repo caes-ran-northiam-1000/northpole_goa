@@ -30,6 +30,9 @@ struct GitStatus: Equatable, Sendable {
     let behind: Int
     let entries: [GitEntry]
     var unpushedPaths: Set<String> = []
+    let snapshotUpdatedAt: Date
+    let snapshotIsStale: Bool
+    let snapshotError: String?
     private let entriesByPath: [String: GitEntry]
 
     init(
@@ -41,7 +44,10 @@ struct GitStatus: Equatable, Sendable {
         ahead: Int,
         behind: Int,
         entries: [GitEntry],
-        unpushedPaths: Set<String> = []
+        unpushedPaths: Set<String> = [],
+        snapshotUpdatedAt: Date = Date(),
+        snapshotIsStale: Bool = false,
+        snapshotError: String? = nil
     ) {
         self.root = root
         self.repoName = repoName
@@ -52,7 +58,24 @@ struct GitStatus: Equatable, Sendable {
         self.behind = behind
         self.entries = entries
         self.unpushedPaths = unpushedPaths
+        self.snapshotUpdatedAt = snapshotUpdatedAt
+        self.snapshotIsStale = snapshotIsStale
+        self.snapshotError = snapshotError
         self.entriesByPath = Dictionary(entries.map { ($0.path, $0) }, uniquingKeysWith: { _, latest in latest })
+    }
+
+    func markingStale(_ reason: String) -> GitStatus {
+        GitStatus(root: root, repoName: repoName, branch: branch, shortHead: shortHead,
+                  upstream: upstream, ahead: ahead, behind: behind, entries: entries,
+                  unpushedPaths: unpushedPaths, snapshotUpdatedAt: snapshotUpdatedAt,
+                  snapshotIsStale: true, snapshotError: reason)
+    }
+
+    func markingFresh(at date: Date = Date()) -> GitStatus {
+        GitStatus(root: root, repoName: repoName, branch: branch, shortHead: shortHead,
+                  upstream: upstream, ahead: ahead, behind: behind, entries: entries,
+                  unpushedPaths: unpushedPaths, snapshotUpdatedAt: date,
+                  snapshotIsStale: false, snapshotError: nil)
     }
 
     /// Conflicts give red. Working-tree changes or outgoing commits give orange.
