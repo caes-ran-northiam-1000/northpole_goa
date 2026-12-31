@@ -14,7 +14,6 @@ struct GitPanel: View {
     @State private var githubConnectionError: String?
     @State private var selectedSection: GitPanelSection = .changes
     @State private var errorMessage: String?
-    @State private var commitMessage = ""
     @State private var isBusy = false
     @State private var isRefreshing = false
     @State private var refreshGeneration = 0
@@ -490,6 +489,12 @@ struct GitPanel: View {
             isRefreshing = false
         }
         .onReceive(NotificationCenter.default.publisher(for: .rbwmGitSettingsChanged)) { _ in
+            Task { await refresh() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .rbwmGitStatusChanged)) { notification in
+            guard let folderURL,
+                  let changedRoot = notification.object as? URL,
+                  changedRoot.standardizedFileURL.path == folderURL.standardizedFileURL.path else { return }
             Task { await refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .rbwmGitHubConnectionChanged)) { _ in
