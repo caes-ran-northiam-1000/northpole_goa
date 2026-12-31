@@ -12,7 +12,18 @@ struct GitService: Sendable {
             .map { URL(fileURLWithPath: $0) }
     }
 
-    func status(for directory: URL, overridePath: String? = nil) async throws -> GitStatus? {
+    func status(
+        for directory: URL,
+        overridePath: String? = nil,
+        forceRefresh: Bool = false
+    ) async throws -> GitStatus? {
+        try await GitRepositoryStateBroker.shared.status(
+            for: directory, overridePath: overridePath, forceRefresh: forceRefresh
+        )
+    }
+
+    /// Uncached entry point used only by the shared broker.
+    func uncachedStatus(for directory: URL, overridePath: String? = nil) async throws -> GitStatus? {
         try await Task.detached(priority: .utility) {
             try Self.readStatus(directory, gitURL: Self.locateGit(overridePath: overridePath))
         }.value
@@ -517,7 +528,7 @@ struct GitService: Sendable {
         overridePath: String? = nil,
         authenticateWithGitHub: Bool = false
     ) async throws -> String {
-        try await Task.detached(priority: .userInitiated) {
+        let output = try await Task.detached(priority: .userInitiated) {
             guard let gitURL = Self.locateGit(overridePath: overridePath) else { throw GitServiceError.gitNotFound }
             let result = try Self.execute(
                 gitURL,
@@ -528,6 +539,42 @@ struct GitService: Sendable {
             guard result.status == 0 else { throw GitServiceError.commandFailed(result.output.trimmingCharacters(in: .whitespacesAndNewlines)) }
             return result.output
         }.value
+
+        if Self.invalidatesRepositorySnapshot(arguments) {
+            await GitRepositoryStateBroker.shared.invalidate(folder: root)
+            NotificationCenter.default.post(name: .rbwmGitStatusChanged, object: root.standardizedFileURL)
+        }
+        return output
+    }
+
+    private static func invalidatesRepositorySnapshot(_ arguments: [String]) -> Bool {
+        guard let command = arguments.first else { return false }
+        let options = Array(arguments.dropFirst())
+        switch command {
+        case "add", "rm", "mv", "commit", "merge", "rebase", "cherry-pick",
+             "revert", "reset", "restore", "switch", "checkout", "fetch",
+             "pull", "push", "stash", "update-ref", "clean":
+            return true
+        case "branch":
+            let readOnly = options.contains(where: {
+                $0.hasPrefix("--format=") || [
+                    "--format", "--list", "-a", "--all", "-r", "--remotes",
+                    "--show-current", "-v", "--verbose", "--contains", "--merged",
+                    "--no-merged"
+                ].contains($0)
+            })
+            return !readOnly
+        case "worktree":
+            return options.contains(where: { ["add", "remove", "prune", "move", "lock", "unlock"].contains($0) })
+        case "remote":
+            return options.contains(where: { ["add", "remove", "rename", "set-url"].contains($0) })
+        case "config":
+            return !options.contains(where: { ["--get", "--get-all", "--get-regexp", "--list", "--show-origin"].contains($0) })
+                && (options.contains("--unset") || options.contains("--unset-all") || options.contains("--replace-all")
+                    || options.contains("--add") || options.count >= 2)
+        default:
+            return false
+        }
     }
 
     private static func readStatus(_ directory: URL, gitURL: URL?) throws -> GitStatus? {
