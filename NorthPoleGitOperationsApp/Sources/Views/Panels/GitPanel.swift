@@ -21,6 +21,7 @@ struct GitPanel: View {
     @State private var pendingTrackedDiscard: GitEntry?
     @State private var pendingUntrackedTrash: GitEntry?
     @State private var selectedDiffRequest: GitFileDiffRequest?
+    @State private var selectedHunkRequest: GitHunkReviewRequest?
     @State private var activeSheet: GitPanelSheetRequest?
     @AppStorage("rbwm.git.diff.presentation") private var diffPresentationRaw = GitDiffPresentation.inline.rawValue
     @Environment(\.openWindow) private var openWindow
@@ -188,7 +189,7 @@ struct GitPanel: View {
                                         .rbwmFont(size: 12, weight: .semibold)
                                         .foregroundStyle(Color.textSecondary)
                                     Spacer()
-                                    Button("Stage All") {
+                                    Button {
                                         Task {
                                             _ = await perform {
                                                 try await service.stageAll(
@@ -197,8 +198,22 @@ struct GitPanel: View {
                                                 )
                                             }
                                         }
+                                    } label: {
+                                        Label("Stage All", systemImage: "square.stack.3d.up")
+                                            .rbwmFont(size: 11, weight: .semibold)
+                                            .foregroundStyle(Color.textPrimary)
+                                            .padding(.horizontal, 11)
+                                            .padding(.vertical, 7)
+                                            .background(
+                                                Color.cardBackground,
+                                                in: RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            )
+                                            .overlay {
+                                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                    .strokeBorder(Color.outline, lineWidth: 1)
+                                            }
                                     }
-                                    .buttonStyle(.borderless)
+                                    .buttonStyle(.plain)
                                     .disabled(unstagedCount == 0 || isBusy)
                                     .accessibilityIdentifier("git.stageAll")
                                 }
@@ -218,6 +233,14 @@ struct GitPanel: View {
                                                     changedFileDescription(entry)
                                                 }
                                             }
+                                            .popover(
+                                                isPresented: diffPopoverBinding(for: entry, root: status.root),
+                                                arrowEdge: .trailing
+                                            ) {
+                                                if let request = selectedDiffRequest {
+                                                    inlineDiffPopover(request)
+                                                }
+                                            }
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             Spacer(minLength: 4)
                                             if entry.isConflicted {
@@ -229,11 +252,32 @@ struct GitPanel: View {
                                             }
                                             if entry.isUntracked || entry.worktree != nil {
                                                 Button("Hunks") {
-                                                    activeSheet = .hunks(entry: entry, root: status.root, scope: .unstaged)
+                                                    selectedHunkRequest = GitHunkReviewRequest(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .unstaged
+                                                    )
                                                 }
                                                 .buttonStyle(.borderless)
                                                 .disabled(isBusy || entry.isConflicted)
                                                 .help("Review and stage selected diff hunks")
+                                                .popover(
+                                                    isPresented: hunkPopoverBinding(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .unstaged
+                                                    ),
+                                                    arrowEdge: .trailing
+                                                ) {
+                                                    GitHunkReviewSheet(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .unstaged,
+                                                        gitOverridePath: gitOverridePath,
+                                                        onApplied: { Task { await refresh() } },
+                                                        isPopover: true
+                                                    )
+                                                }
                                                 Button("Stage") {
                                                     Task {
                                                         _ = await perform {
@@ -250,7 +294,11 @@ struct GitPanel: View {
                                             }
                                             if entry.index != nil {
                                                 Button {
-                                                    activeSheet = .hunks(entry: entry, root: status.root, scope: .staged)
+                                                    selectedHunkRequest = GitHunkReviewRequest(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .staged
+                                                    )
                                                 } label: {
                                                     Image(systemName: "square.stack.3d.up")
                                                 }
@@ -258,6 +306,23 @@ struct GitPanel: View {
                                                 .disabled(isBusy || entry.isConflicted)
                                                 .help("Review and unstage selected diff hunks")
                                                 .accessibilityLabel("Review staged hunks for \(entry.path)")
+                                                .popover(
+                                                    isPresented: hunkPopoverBinding(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .staged
+                                                    ),
+                                                    arrowEdge: .trailing
+                                                ) {
+                                                    GitHunkReviewSheet(
+                                                        entry: entry,
+                                                        root: status.root,
+                                                        scope: .staged,
+                                                        gitOverridePath: gitOverridePath,
+                                                        onApplied: { Task { await refresh() } },
+                                                        isPopover: true
+                                                    )
+                                                }
                                                 Button("Unstage") {
                                                     Task {
                                                         _ = await perform {
@@ -407,17 +472,6 @@ struct GitPanel: View {
                     description: Text("Open a folder inside a Git repository to inspect its status.")
                 )
             }
-            if let request = selectedDiffRequest {
-                GitInlineDiffPanel(
-                    entry: request.entry,
-                    root: request.root,
-                    gitOverridePath: gitOverridePath,
-                    scope: request.scope,
-                    onClose: { selectedDiffRequest = nil }
-                )
-                .frame(height: 260)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
             if let errorMessage, status != nil {
                 Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red)
             }
@@ -429,14 +483,6 @@ struct GitPanel: View {
         .rbwmAnimate(selectedDiffRequest?.id ?? "", using: RBWMMotion.disclosure)
         .sheet(item: $activeSheet) { request in
             switch request {
-            case .hunks(let entry, let root, let scope):
-                GitHunkReviewSheet(
-                    entry: entry,
-                    root: root,
-                    scope: scope,
-                    gitOverridePath: gitOverridePath,
-                    onApplied: { Task { await refresh() } }
-                )
             case .commit(let root, let branch, let entries):
                 GitCommitComposerSheet(
                     root: root,
@@ -976,6 +1022,14 @@ struct GitPanel: View {
                                     .accessibilityLabel(entry.isConflicted
                                         ? "Resolve conflict in \(entry.path)"
                                         : "Show diff for \(entry.path)")
+                                    .popover(
+                                        isPresented: diffPopoverBinding(for: entry, root: status.root),
+                                        arrowEdge: .trailing
+                                    ) {
+                                        if let request = selectedDiffRequest {
+                                            inlineDiffPopover(request)
+                                        }
+                                    }
                                     Spacer(minLength: 8)
                                     Text(entryStatusTitle(entry))
                                         .rbwmFont(size: 9, weight: .bold)
@@ -1102,6 +1156,45 @@ struct GitPanel: View {
         } else {
             selectedDiffRequest = GitFileDiffRequest(entry: entry, root: root)
         }
+    }
+
+    private func diffPopoverBinding(for entry: GitEntry, root: URL) -> Binding<Bool> {
+        Binding(
+            get: {
+                selectedDiffRequest?.id == GitFileDiffRequest(entry: entry, root: root).id
+            },
+            set: { isPresented in
+                if !isPresented, selectedDiffRequest?.id == GitFileDiffRequest(entry: entry, root: root).id {
+                    selectedDiffRequest = nil
+                }
+            }
+        )
+    }
+
+    private func inlineDiffPopover(_ request: GitFileDiffRequest) -> some View {
+        GitInlineDiffPanel(
+            entry: request.entry,
+            root: request.root,
+            gitOverridePath: gitOverridePath,
+            scope: request.scope,
+            onClose: { selectedDiffRequest = nil }
+        )
+    }
+
+    private func hunkPopoverBinding(
+        entry: GitEntry,
+        root: URL,
+        scope: GitDiffScope
+    ) -> Binding<Bool> {
+        let id = GitHunkReviewRequest(entry: entry, root: root, scope: scope).id
+        return Binding(
+            get: { selectedHunkRequest?.id == id },
+            set: { isPresented in
+                if !isPresented, selectedHunkRequest?.id == id {
+                    selectedHunkRequest = nil
+                }
+            }
+        )
     }
 
     private func changedFileDescription(_ entry: GitEntry) -> some View {
@@ -1309,6 +1402,14 @@ private struct GitFileDiffRequest: Identifiable {
     }
 }
 
+private struct GitHunkReviewRequest: Identifiable {
+    let entry: GitEntry
+    let root: URL
+    let scope: GitDiffScope
+
+    var id: String { "\(root.standardizedFileURL.path):\(entry.path):\(scope.rawValue)" }
+}
+
 private struct GitPanelSnapshot {
     let status: GitStatus?
     let branches: [GitBranch]
@@ -1318,14 +1419,11 @@ private struct GitPanelSnapshot {
 
 
 private enum GitPanelSheetRequest: Identifiable {
-    case hunks(entry: GitEntry, root: URL, scope: GitDiffScope)
     case commit(root: URL, branch: String?, entries: [GitEntry])
     case conflict(entry: GitEntry, root: URL)
 
     var id: String {
         switch self {
-        case .hunks(let entry, let root, let scope):
-            "\(root.standardizedFileURL.path):\(entry.path):\(scope.rawValue)"
         case .commit(let root, _, _):
             "commit:\(root.standardizedFileURL.path)"
         case .conflict(let entry, let root):

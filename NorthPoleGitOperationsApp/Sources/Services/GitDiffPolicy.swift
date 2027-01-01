@@ -40,7 +40,7 @@ enum GitDiffPresentation: String, CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .inline: "Inline in Git panel"
+        case .inline: "In-app diff viewer"
         case .window: "Independent window"
         }
     }

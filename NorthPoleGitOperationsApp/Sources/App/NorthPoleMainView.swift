@@ -120,7 +120,7 @@ struct NorthPoleMainView: View {
                         if sidebarVisible && width < 540 {
                             shellSidebar
                                 .frame(width: min(258, width * 0.85), height: height)
-                                .background(Color.white)
+                                .background(Color.canvasBackground)
                         }
                     }
                     .scaleEffect(scale, anchor: .topLeading)
@@ -268,7 +268,7 @@ struct NorthPoleMainView: View {
     private var navigationRail: some View {
         VStack(spacing: 6) {
             railButton("house", title: "Home", selected: isHomePage(activePage)) { navigate(to: "home") }
-            railButton("folder", title: "Folders", selected: activePage.hasPrefix("/")) {
+            railButton("folder", title: "Folders", selected: activePage.hasPrefix("/") || isRepositoryInfoPage(activePage)) {
                 sidebarVisible = true
                 sidebarSearchFocused = true
             }
@@ -384,7 +384,7 @@ struct NorthPoleMainView: View {
             if isImporting { ProgressView("Checking folders…").controlSize(.small).padding(10) }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
-        .background(Color.white)
+        .background(Color.canvasBackground)
         .dropDestination(for: URL.self) { urls, _ in addRepositories(urls); return true }
     }
 
@@ -434,7 +434,12 @@ struct NorthPoleMainView: View {
                         .foregroundStyle(Color.textSecondary)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(folder.lastPathComponent)
-                            .rbwmFont(size: 13, weight: activePage == folder.path ? .semibold : .medium)
+                            .rbwmFont(
+                                size: 13,
+                                weight: activePage == folder.path || repositoryInfoRoot(for: activePage)?.path == folder.path
+                                    ? .semibold
+                                    : .medium
+                            )
                             .foregroundStyle(Color.textPrimary)
                             .lineLimit(1)
                         if let status = repositoryStatuses[folder.path] {
@@ -451,7 +456,7 @@ struct NorthPoleMainView: View {
             }
             .buttonStyle(.plain)
             Button {
-                openWindow(value: RepositoryInfoWindow(root: folder))
+                openRepositoryInfo(folder)
             } label: {
                 Image(systemName: "info.circle").foregroundStyle(Color.textSecondary)
             }
@@ -480,7 +485,13 @@ struct NorthPoleMainView: View {
             } else if activePage == "recent" {
                 recentCanvas
             } else if activePage == "insights" {
-                WorkspaceInsightsView(workspaceID: activeWorkspaceID)
+                WorkspaceInsightsView(
+                    workspaceID: activeWorkspaceID,
+                    onOpenRepositoryInfo: openRepositoryInfo
+                )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if let root = repositoryInfoRoot(for: activePage) {
+                RepositoryInfoView(root: root)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 repositoryDetail
@@ -687,6 +698,7 @@ struct NorthPoleMainView: View {
 
     private func tabTitle(_ tab: String) -> String {
         if isHomePage(tab) { return "Home" }
+        if let root = repositoryInfoRoot(for: tab) { return "\(root.lastPathComponent) · Info" }
         return switch tab {
         case "home": "Home"
         case "recent": "Recent"
@@ -697,6 +709,7 @@ struct NorthPoleMainView: View {
 
     private func tabIcon(_ tab: String) -> String {
         if isHomePage(tab) { return "house" }
+        if isRepositoryInfoPage(tab) { return "info.circle" }
         return switch tab {
         case "home": "house"
         case "recent": "clock"
@@ -707,6 +720,27 @@ struct NorthPoleMainView: View {
 
     private func openWorkspaceInsights() {
         navigate(to: "insights")
+    }
+
+    private func openRepositoryInfo(_ root: URL) {
+        let standardizedRoot = root.standardizedFileURL
+        selectedRepositoryPath = standardizedRoot.path
+        navigate(to: repositoryInfoPage(for: standardizedRoot))
+    }
+
+    private func repositoryInfoPage(for root: URL) -> String {
+        "repository-info:" + root.standardizedFileURL.path
+    }
+
+    private func isRepositoryInfoPage(_ page: String) -> Bool {
+        page.hasPrefix("repository-info:")
+    }
+
+    private func repositoryInfoRoot(for page: String) -> URL? {
+        guard isRepositoryInfoPage(page) else { return nil }
+        let path = String(page.dropFirst("repository-info:".count))
+        guard !path.isEmpty else { return nil }
+        return URL(fileURLWithPath: path).standardizedFileURL
     }
 
     private func navigate(to page: String) {
@@ -720,6 +754,10 @@ struct NorthPoleMainView: View {
 
     private func showPage(_ page: String) {
         activePage = page
+        if let root = repositoryInfoRoot(for: page) {
+            selectedRepositoryPath = root.path
+            return
+        }
         guard repositories.contains(where: { $0.path == page }) else { return }
         if isCompactViewport { sidebarVisible = false }
         selectedRepositoryPath = page
@@ -858,7 +896,7 @@ struct NorthPoleMainView: View {
     @ViewBuilder
     private func repositoryActions(_ repository: URL) -> some View {
         Button("Repository information", systemImage: "info.circle") {
-            openWindow(value: RepositoryInfoWindow(root: repository))
+            openRepositoryInfo(repository)
         }
         if !nonGitRepositoryPaths.contains(repository.path) {
             Button("Publish to GitHub…", systemImage: "arrow.up.to.line") {

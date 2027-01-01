@@ -9,6 +9,7 @@ NorthPole Git is a native macOS workspace for managing multiple local repositori
 - Organize repositories into persistent collections. A repository can belong to multiple collections, and deleting a collection never removes a repository.
 - Use the workspace command center to identify working-tree changes, conflicts, branch divergence, and stale status snapshots.
 - Open Workspace Insights as an inline, closable workspace tab to review changes, branch sync, recent activity, and attention items across the active workspace.
+- Open Repository Information in a repository-specific inline tab for its overview, staged changes, branches, worktrees, history, remotes, and tags/stashes.
 - Refresh a workspace with bounded concurrency rather than serially waiting on every repository.
 
 ## Shared Git state

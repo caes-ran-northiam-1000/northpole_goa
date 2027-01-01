@@ -81,6 +81,24 @@ struct GitHistoryPanel: View {
               .buttonStyle(.plain)
               .rbwmSurfaceMotion()
               .accessibilityLabel("Show commit \(commit.shortHash): \(commit.subject)")
+              .popover(
+                isPresented: Binding(
+                  get: { selectedCommit?.id == commit.id },
+                  set: { isPresented in
+                    if !isPresented, selectedCommit?.id == commit.id {
+                      selectedCommit = nil
+                    }
+                  }
+                ),
+                arrowEdge: .trailing
+              ) {
+                GitCommitDetailsSheet(
+                  commit: commit,
+                  root: status.root,
+                  gitOverridePath: gitOverridePath,
+                  isPopover: true
+                )
+              }
             }
             if hasMore {
               Button {
@@ -114,13 +132,6 @@ struct GitHistoryPanel: View {
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .sheet(item: $selectedCommit) { commit in
-      GitCommitDetailsSheet(
-        commit: commit,
-        root: status.root,
-        gitOverridePath: gitOverridePath
-      )
-    }
     .task(id: "\(status.root.path):\(status.shortHead ?? "unborn")") {
       await loadHistory()
     }

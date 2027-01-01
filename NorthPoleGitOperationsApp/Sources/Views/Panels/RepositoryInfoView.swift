@@ -1,11 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct RepositoryInfoWindow: Codable, Hashable {
-    let root: URL
-    init(root: URL) { self.root = root.standardizedFileURL }
-}
-
 struct RepositoryPublishWindow: Codable, Hashable {
     let root: URL
     init(root: URL) { self.root = root.standardizedFileURL }
@@ -145,7 +140,7 @@ struct RepositoryInfoView: View {
                 }
             }
             .background(Color.canvasBackground)
-        .frame(minWidth: 780, minHeight: 540)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: root) { await reload() }
         .confirmationDialog(
             pending?.title ?? "Confirm operation",

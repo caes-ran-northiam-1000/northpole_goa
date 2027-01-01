@@ -27,15 +27,6 @@ struct NorthPoleGitOperationsApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1_360, height: 860)
 
-        WindowGroup("Repository Information", for: RepositoryInfoWindow.self) { $target in
-            if let target {
-                RepositoryInfoView(root: target.root)
-                    .externalWindowFrame(title: "Repository Information", icon: "info.circle")
-            }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1_140, height: 800)
-
         WindowGroup("Publish to GitHub", for: RepositoryPublishWindow.self) { $target in
             if let target {
                 GitMoreOperationsPanel(folderURL: target.root,

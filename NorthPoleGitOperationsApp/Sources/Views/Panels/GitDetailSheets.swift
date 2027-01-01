@@ -166,9 +166,9 @@ struct GitFileDiffSheet: View {
             }
             .padding(.horizontal, 18)
             .frame(height: 78)
-            .background(Color.white)
+            .background(Color.canvasBackground)
             Rectangle()
-                .fill(Color.black.opacity(0.08))
+                .fill(Color.outline.opacity(0.65))
                 .frame(height: 1)
 
             HStack(spacing: 8) {
@@ -202,9 +202,9 @@ struct GitFileDiffSheet: View {
             }
             .padding(.horizontal, 18)
             .frame(height: 38)
-            .background(Color.white)
+            .background(Color.canvasBackground)
             Rectangle()
-                .fill(Color.black.opacity(0.06))
+                .fill(Color.outline.opacity(0.65))
                 .frame(height: 1)
 
             if let errorMessage {
@@ -220,16 +220,20 @@ struct GitFileDiffSheet: View {
                         GitSideBySideDiffView(diff: diff)
                             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     } else {
-                        GitHighlightedDiffView(diff: diff, filePath: currentEntry.path, colorScheme: colorScheme)
+                        GitHighlightedDiffView(
+                            diff: diff,
+                            filePath: currentEntry.path,
+                            colorScheme: colorScheme,
+                            backgroundColorName: "canvasBackground"
+                        )
                     }
                 }
             } else {
                 ProgressView("Loading diff…").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color.white)
-        .foregroundStyle(Color.black.opacity(0.88))
-        .preferredColorScheme(.light)
+        .background(Color.canvasBackground)
+        .foregroundStyle(Color.textPrimary)
         .frame(minWidth: minimum.width, idealWidth: preferred.width, maxWidth: preferred.width,
                minHeight: minimum.height, idealHeight: preferred.height, maxHeight: preferred.height)
         .task(id: "\(currentEntry.id)|\(diffScope.rawValue)") {
@@ -287,6 +291,7 @@ struct GitCommitDetailsSheet: View {
     let root: URL
     let gitOverridePath: String?
     var isExternalViewer = false
+    var isPopover = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
     @Environment(\.colorScheme) private var colorScheme
@@ -330,15 +335,31 @@ struct GitCommitDetailsSheet: View {
             if let errorMessage {
                 ContentUnavailableView("Commit details unavailable", systemImage: "clock", description: Text(errorMessage))
             } else if let details {
-                GitHighlightedDiffView(diff: details, filePath: nil, colorScheme: colorScheme)
+                GitHighlightedDiffView(
+                    diff: details,
+                    filePath: nil,
+                    colorScheme: colorScheme,
+                    backgroundColorName: isExternalViewer ? "canvasBackground" : nil
+                )
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             } else {
                 ProgressView("Loading commit details…").frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .padding(14)
-        .frame(minWidth: minimum.width, idealWidth: preferred.width, maxWidth: preferred.width,
-               minHeight: minimum.height, idealHeight: preferred.height, maxHeight: preferred.height)
+        .frame(
+            minWidth: isPopover ? 880 : minimum.width,
+            idealWidth: isPopover ? 880 : preferred.width,
+            maxWidth: isPopover ? 880 : preferred.width,
+            minHeight: isPopover ? 620 : minimum.height,
+            idealHeight: isPopover ? 620 : preferred.height,
+            maxHeight: isPopover ? 620 : preferred.height
+        )
+        .background(
+            isPopover ? Color.canvasBackground : Color.clear,
+            in: RoundedRectangle(cornerRadius: isPopover ? 16 : 0, style: .continuous)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: isPopover ? 16 : 0, style: .continuous))
         .task(id: commit.id) {
             details = nil
             errorMessage = nil
@@ -351,7 +372,6 @@ struct GitCommitDetailsSheet: View {
     }
 }
 
-/// Compact embedded diff used when the Git viewer is configured for inline presentation.
 struct GitInlineDiffPanel: View {
     let entry: GitEntry
     let root: URL
@@ -366,59 +386,102 @@ struct GitInlineDiffPanel: View {
     private let service = GitService()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
                 Image(systemName: "arrow.left.arrow.right")
                     .foregroundStyle(Color.themeAccent)
-                VStack(alignment: .leading, spacing: 1) {
+                    .frame(width: 32, height: 32)
+                    .background(Color.themeAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 10))
+                VStack(alignment: .leading, spacing: 2) {
                     Text(URL(fileURLWithPath: entry.path).lastPathComponent)
-                        .rbwmFont(size: 12, weight: .semibold)
+                        .rbwmFont(size: 13, weight: .semibold)
                         .lineLimit(1)
-                    Text("Inline diff")
-                        .rbwmFont(size: 11)
+                    Text(entry.path)
+                        .rbwmFont(size: 10)
                         .foregroundStyle(Color.textSecondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
                 }
                 Spacer()
-                Button {
-                    openWindow(value: GitDiffWindow(
-                        entry: entry,
-                        root: root,
-                        entries: [entry],
-                        scope: scope
-                    ))
+                Text(scope.title)
+                    .rbwmFont(size: 10, weight: .semibold)
+                    .foregroundStyle(Color.textSecondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .background(Color.searchAddressBackground, in: Capsule())
+                Menu {
+                    Button("Open File") {
+                        NSWorkspace.shared.open(root.appendingPathComponent(entry.path))
+                    }
+                    Button {
+                        openWindow(value: GitDiffWindow(
+                            entry: entry,
+                            root: root,
+                            entries: [entry],
+                            scope: scope
+                        ))
+                    } label: {
+                        Label("Open External Diff Viewer", systemImage: "arrow.up.right.square")
+                    }
                 } label: {
-                    Label("Open in External Viewer", systemImage: "arrow.up.right.square")
+                    Image(systemName: "ellipsis")
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
-                .help("Open this file diff in a separate window")
-                Button("Open File") {
-                    NSWorkspace.shared.open(root.appendingPathComponent(entry.path))
-                }
-                .buttonStyle(.borderless)
+                .menuIndicator(.hidden)
+                .menuStyle(.borderlessButton)
+                .accessibilityLabel("Diff actions")
                 Button {
                     onClose()
                 } label: {
                     Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Close inline diff")
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close diff")
             }
-            if let errorMessage {
-                ContentUnavailableView("Diff unavailable", systemImage: "doc.text.magnifyingglass", description: Text(errorMessage))
-            } else if let diff {
-                if diff.isEmpty {
-                    ContentUnavailableView("No unstaged diff", systemImage: "doc.text", description: Text("The file may have changed since the diff was requested."))
+            .padding(12)
+
+            Divider()
+            Group {
+                if let errorMessage {
+                    ContentUnavailableView(
+                        "Diff unavailable",
+                        systemImage: "doc.text.magnifyingglass",
+                        description: Text(errorMessage)
+                    )
+                } else if let diff {
+                    if diff.isEmpty {
+                        ContentUnavailableView(
+                            "No \(scope.title.lowercased()) diff",
+                            systemImage: "doc.text",
+                            description: Text("The file may have changed since the diff was requested.")
+                        )
+                    } else {
+                        let assessment = GitDiffPolicy.assess(diff)
+                        if let notice = assessment.notice {
+                            ContentUnavailableView(
+                                "Diff unavailable",
+                                systemImage: "doc.text.magnifyingglass",
+                                description: Text(notice)
+                            )
+                        } else {
+                            GitHighlightedDiffView(diff: diff, filePath: entry.path, colorScheme: colorScheme)
+                                .clipShape(RoundedRectangle(cornerRadius: 8))
+                                .padding(8)
+                        }
+                    }
                 } else {
-                    GitHighlightedDiffView(diff: diff, filePath: entry.path, colorScheme: colorScheme)
-                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    ProgressView("Loading diff…")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-            } else {
-                ProgressView("Loading diff…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(9)
-        .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(Color.canvasBackground)
+        .modifier(GitInlineDiffPopoverSurface())
         .task(id: "\(entry.id)|\(scope.rawValue)") {
             diff = nil
             errorMessage = nil
@@ -430,6 +493,15 @@ struct GitInlineDiffPanel: View {
                 errorMessage = error.localizedDescription
             }
         }
+    }
+}
+
+struct GitInlineDiffPopoverSurface: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .frame(width: 880, height: 620)
+            .background(Color.canvasBackground, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 }
 
@@ -454,6 +526,10 @@ private struct GitSideBySideRow: Identifiable {
 /// while context and hunk boundaries remain aligned on both sides.
 struct GitSideBySideDiffView: View {
     let diff: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var separatorColor: Color { Color.outline.opacity(colorScheme == .dark ? 0.75 : 0.65) }
+    private var subtleSeparatorColor: Color { Color.outline.opacity(colorScheme == .dark ? 0.45 : 0.35) }
 
     private var rows: [GitSideBySideRow] {
         var output: [GitSideBySideRow] = []
@@ -560,17 +636,17 @@ struct GitSideBySideDiffView: View {
                 if let firstHunk {
                     hunkHeader(firstHunk.left)
                         .frame(width: contentWidth)
-                    Rectangle().fill(Color.black.opacity(0.08)).frame(height: 1)
+                    Rectangle().fill(separatorColor).frame(height: 1)
                 }
 
                 HStack(spacing: 0) {
                     columnHeader("Before", isBefore: true)
-                    Rectangle().fill(Color.black.opacity(0.09)).frame(width: 1)
+                    Rectangle().fill(separatorColor).frame(width: 1)
                     columnHeader("After", isBefore: false)
                 }
                 .frame(width: contentWidth, height: 44)
-                .background(Color.white)
-                Rectangle().fill(Color.black.opacity(0.08)).frame(height: 1)
+                .background(Color.canvasBackground)
+                Rectangle().fill(separatorColor).frame(height: 1)
 
                 if rows.isEmpty {
                     ContentUnavailableView(
@@ -590,13 +666,13 @@ struct GitSideBySideDiffView: View {
                                     HStack(alignment: .top, spacing: 0) {
                                         side(row.left, number: row.leftNumber, kind: row.kind, isLeft: true)
                                             .frame(width: contentWidth / 2)
-                                        Rectangle().fill(Color.black.opacity(0.07)).frame(width: 1)
+                                        Rectangle().fill(separatorColor).frame(width: 1)
                                         side(row.right, number: row.rightNumber, kind: row.kind, isLeft: false)
                                             .frame(width: contentWidth / 2 - 1)
                                     }
                                     .frame(width: contentWidth)
                                     .overlay(alignment: .bottom) {
-                                        Rectangle().fill(Color.black.opacity(0.035)).frame(height: 1)
+                                        Rectangle().fill(subtleSeparatorColor).frame(height: 1)
                                     }
                                 }
                             }
@@ -608,8 +684,8 @@ struct GitSideBySideDiffView: View {
             }
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
-        .background(Color.white)
-        .foregroundStyle(Color.black.opacity(0.88))
+        .background(Color.canvasBackground)
+        .foregroundStyle(Color.textPrimary)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 
@@ -635,7 +711,7 @@ struct GitSideBySideDiffView: View {
                 .frame(width: 8, height: 8)
             Text(title)
                 .rbwmFont(size: 12, weight: .semibold)
-                .foregroundStyle(Color.black.opacity(0.76))
+                .foregroundStyle(Color.textPrimary)
             Spacer()
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -656,15 +732,15 @@ struct GitSideBySideDiffView: View {
         HStack(alignment: .top, spacing: 0) {
             Text(number.map(String.init) ?? "")
                 .font(.system(size: 10, design: .monospaced))
-                .foregroundStyle(Color.black.opacity(0.38))
+                .foregroundStyle(Color.textSecondary)
                 .frame(width: 50, alignment: .trailing)
                 .padding(.trailing, 9)
                 .padding(.vertical, 5)
-                .background(Color.black.opacity(0.018))
+                .background(Color.searchAddressBackground.opacity(colorScheme == .dark ? 0.7 : 0.55))
 
             Text(value.isEmpty ? "·" : value)
                 .font(.system(size: 11, design: .monospaced))
-                .foregroundStyle(value.isEmpty ? Color.black.opacity(0.2) : Color.black.opacity(0.88))
+                .foregroundStyle(value.isEmpty ? Color.textSecondary.opacity(0.65) : Color.textPrimary)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 9)

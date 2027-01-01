@@ -55,6 +55,7 @@ private struct InsightSyncTarget {
 @MainActor
 struct WorkspaceInsightsView: View {
     let workspaceID: String
+    let onOpenRepositoryInfo: (URL) -> Void
     @AppStorage("northpole.workspaces.v1") private var workspacesJSON = "[]"
     @Environment(\.openWindow) private var openWindow
     @State private var category: InsightCategory = .overview
@@ -264,7 +265,7 @@ struct WorkspaceInsightsView: View {
             Spacer()
             if busyPaths.contains(item.id) { ProgressView().controlSize(.small) }
             Button {
-                openWindow(value: RepositoryInfoWindow(root: item.root))
+                onOpenRepositoryInfo(item.root)
             } label: {
                 Label("Info", systemImage: "info.circle")
             }

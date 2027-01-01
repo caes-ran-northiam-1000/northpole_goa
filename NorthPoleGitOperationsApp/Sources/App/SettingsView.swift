@@ -312,7 +312,7 @@ struct SettingsView: View {
                         .frame(width: 225)
                     }
                 }
-                Text("Inline diffs stay in the Git inspector. Independent diffs open in a resizable window.")
+                Text("The in-app diff viewer opens as an anchored popover. Independent diffs open in a resizable window.")
                     .rbwmFont(size: 10)
                     .foregroundStyle(Color.textSecondary)
             }

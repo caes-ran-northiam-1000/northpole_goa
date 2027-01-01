@@ -6,6 +6,7 @@ struct GitHunkReviewSheet: View {
     let scope: GitDiffScope
     let gitOverridePath: String?
     let onApplied: () -> Void
+    var isPopover = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var document: GitPatchDocument?
@@ -113,8 +114,12 @@ struct GitHunkReviewSheet: View {
             }
         }
         .padding(20)
-        .frame(width: 780, height: 680)
-        .background(Color.canvasBackground)
+        .frame(width: isPopover ? 880 : 780, height: isPopover ? 620 : 680)
+        .background(
+            Color.canvasBackground,
+            in: RoundedRectangle(cornerRadius: isPopover ? 16 : 0, style: .continuous)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: isPopover ? 16 : 0, style: .continuous))
         .task(id: "\(root.path):\(entry.path):\(scope.rawValue)") { await loadDiff() }
         .interactiveDismissDisabled(isApplying)
     }

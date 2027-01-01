@@ -604,7 +604,6 @@ struct GitBranchesPanel: View {
                     .padding(.vertical, 3)
                     .background(Color.themeAccent.opacity(0.15), in: Capsule())
             }
-            branchActions(branch)
         }
     }
 
@@ -731,26 +730,74 @@ struct GitBranchesPanel: View {
     }
 
     private func branchCardControls(_ branch: GitBranch) -> some View {
-        HStack {
-            if !branch.isCurrent {
-                Button("Switch") {
-                    run { try await service.checkoutBranch(branch.name, in: status.root, overridePath: gitOverridePath) }
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                if !branch.isCurrent {
+                    Button {
+                        run { try await service.checkoutBranch(branch.name, in: status.root, overridePath: gitOverridePath) }
+                    } label: {
+                        Label("Switch", systemImage: "arrow.turn.up.left")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isWorking || hasWorkingChanges)
+                    .help(hasWorkingChanges ? "Commit or stash changes before switching branches." : "Switch to this branch.")
                 }
-                .buttonStyle(.borderless)
-                .disabled(isWorking || hasWorkingChanges)
-                .help(hasWorkingChanges ? "Commit or stash changes before switching branches." : "Switch to this branch.")
+
+                Button {
+                    activeSheet = .bring(branch)
+                } label: {
+                    Label("Bring", systemImage: "arrow.down.to.line")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(isWorking || hasWorkingChanges || branches.filter { $0.id != branch.id }.isEmpty)
+                .help(hasWorkingChanges ? "Commit or stash changes before bringing branches." : "Merge selected branches into this branch.")
+
+                Button {
+                    activeSheet = .rename(branch)
+                } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isWorking)
+
+                Button {
+                    activeSheet = .upstream(branch)
+                } label: {
+                    Label("Set upstream", systemImage: "point.3.connected.trianglepath.dotted")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(isWorking || remotes.isEmpty)
+                .help(remotes.isEmpty ? "Add a remote before setting an upstream." : "Choose the remote branch this branch tracks.")
+
+                branchSynchronizationActions(branch)
+
+                if !branch.isCurrent {
+                    Button {
+                        run { try await service.mergeBranch(branch.fullName, in: status.root, overridePath: gitOverridePath) }
+                    } label: {
+                        Label("Merge", systemImage: "arrow.triangle.merge")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isWorking || hasWorkingChanges)
+
+                    Button(role: .destructive) {
+                        pendingDelete = branch
+                    } label: {
+                        Label("Delete", systemImage: "trash")
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isWorking)
+                }
             }
-            Button {
-                activeSheet = .bring(branch)
-            } label: {
-                Label("Bring", systemImage: "arrow.down.to.line")
-            }
-            .buttonStyle(.borderless)
-            .disabled(isWorking || hasWorkingChanges || branches.filter { $0.id != branch.id }.isEmpty)
-            .help(hasWorkingChanges ? "Commit or stash changes before bringing branches." : "Merge selected branches into this branch.")
-            Spacer()
+            .rbwmFont(size: 11)
         }
-        .rbwmFont(size: 12)
+        .accessibilityLabel("Actions for \(branch.name)")
     }
 
     private func remoteBranchCard(_ branch: GitBranch) -> some View {
@@ -791,7 +838,6 @@ struct GitBranchesPanel: View {
             .buttonStyle(.borderless)
             .disabled(isWorking || hasWorkingChanges)
             .help(hasWorkingChanges ? "Commit or stash changes before switching branches." : "Switch to or create a local tracking branch.")
-            remoteBranchActions(branch)
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -832,45 +878,10 @@ struct GitBranchesPanel: View {
         return (remote, String(branch.name.dropFirst(remote.count + 1)))
     }
 
-    private func branchActions(_ branch: GitBranch) -> some View {
-        Menu { branchActionItems(branch) } label: {
-            Image(systemName: "ellipsis")
-                .frame(width: 24, height: 24)
-                .contentShape(Rectangle())
-        }
-        .menuIndicator(.hidden)
-        .menuStyle(.borderlessButton)
-        .accessibilityLabel("Actions for \(branch.name)")
-    }
-
-    @ViewBuilder
-    private func branchActionItems(_ branch: GitBranch) -> some View {
-        if !branch.isCurrent {
-            Button("Switch") {
-                run { try await service.checkoutBranch(branch.name, in: status.root, overridePath: gitOverridePath) }
-            }
-            .disabled(isWorking || hasWorkingChanges)
-        }
-        Button("Rename…") { activeSheet = .rename(branch) }
-            .disabled(isWorking)
-        Button("Set Upstream…") { activeSheet = .upstream(branch) }
-            .disabled(isWorking || remotes.isEmpty)
-        branchSynchronizationActions(branch)
-        if !branch.isCurrent {
-            Button("Merge into Current Branch") {
-                run { try await service.mergeBranch(branch.fullName, in: status.root, overridePath: gitOverridePath) }
-            }
-            .disabled(isWorking || hasWorkingChanges)
-            Divider()
-            Button("Delete Branch…", role: .destructive) { pendingDelete = branch }
-                .disabled(isWorking)
-        }
-    }
-
     @ViewBuilder
     private func branchSynchronizationActions(_ branch: GitBranch) -> some View {
         if let upstream = branch.upstream {
-            Button("Push to Upstream") {
+            Button {
                 guard let destination = upstreamDestination(for: upstream) else { return }
                 run {
                     try await service.pushBranch(
@@ -881,14 +892,22 @@ struct GitBranchesPanel: View {
                         overridePath: gitOverridePath
                     )
                 }
+            } label: {
+                Label("Push", systemImage: "arrow.up")
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .disabled(isWorking || upstreamDestination(for: upstream) == nil)
-            Button("Pull from Upstream") {
+            Button {
                 run { try await service.pullFastForward(branch: branch, in: status.root, overridePath: gitOverridePath) }
+            } label: {
+                Label("Pull", systemImage: "arrow.down")
             }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
             .disabled(isWorking || hasWorkingChanges)
         } else if !remotes.isEmpty {
-            Menu("Publish Branch") {
+            Menu {
                 ForEach(remotes, id: \.self) { remote in
                     Button(remote) {
                         run {
@@ -902,8 +921,11 @@ struct GitBranchesPanel: View {
                     }
                     .disabled(isWorking)
                 }
+            } label: {
+                Label("Publish", systemImage: "arrow.up")
             }
-            .menuIndicator(.hidden)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
         }
     }
 

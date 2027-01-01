@@ -6,6 +6,7 @@ struct GitHighlightedDiffView: NSViewRepresentable {
     let diff: String
     let filePath: String?
     let colorScheme: ColorScheme
+    var backgroundColorName: String? = nil
     @Environment(\.rbwmFontFace) private var fontFace
     @Environment(\.rbwmTextScale) private var textScale
 
@@ -20,7 +21,8 @@ struct GitHighlightedDiffView: NSViewRepresentable {
 
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.update(webView, diff: diff, filePath: filePath, colorScheme: colorScheme,
-                                   fontFace: fontFace, textScale: textScale)
+                                   fontFace: fontFace, textScale: textScale,
+                                   backgroundColorName: backgroundColorName)
     }
 
     private static let html = #"""
@@ -87,7 +89,7 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
     private var pageLoaded = false
 
     func update(_ webView: WKWebView, diff: String, filePath: String?, colorScheme: ColorScheme,
-                fontFace: String, textScale: CGFloat) {
+                fontFace: String, textScale: CGFloat, backgroundColorName: String?) {
         let dark = colorScheme == .dark
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         func color(_ name: String, fallback: String) -> String {
@@ -104,7 +106,10 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
             theme: dark ? "dark" : "light",
             font: fontFace.hasPrefix("system:") ? "" : fontFace,
             size: Double(13 * textScale),
-            background: color("cardBackground", fallback: dark ? "#2C2C2C" : "#FCFCFC"),
+            background: color(
+                backgroundColorName ?? "cardBackground",
+                fallback: dark ? "#2C2C2C" : "#FCFCFC"
+            ),
             foreground: color("textPrimary", fallback: dark ? "#F4F4F4" : "#252525"),
             muted: color("textSecondary", fallback: dark ? "#A6A6A6" : "#727272"),
             accent: color("themeAccent", fallback: dark ? "#D1D1D1" : "#404040")
