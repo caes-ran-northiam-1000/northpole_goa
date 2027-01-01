@@ -1,10 +1,6 @@
 import AppKit
 import SwiftUI
 
-struct WorkspaceInsightsWindow: Codable, Hashable {
-    let workspaceID: String
-}
-
 private struct WorkspaceRepositoryInsight: Identifiable {
     let root: URL
     var status: GitStatus?

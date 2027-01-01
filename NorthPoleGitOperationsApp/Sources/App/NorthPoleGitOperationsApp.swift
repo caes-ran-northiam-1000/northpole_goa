@@ -50,15 +50,6 @@ struct NorthPoleGitOperationsApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 800, height: 720)
 
-        WindowGroup("Workspace Insights", for: WorkspaceInsightsWindow.self) { $target in
-            if let target {
-                WorkspaceInsightsView(workspaceID: target.workspaceID)
-                    .externalWindowFrame(title: "Workspace Insights", icon: "square.grid.2x2")
-            }
-        }
-        .windowStyle(.hiddenTitleBar)
-        .defaultSize(width: 1_100, height: 780)
-
         WindowGroup("Git Workspace", for: GitWorkspaceWindow.self) { $target in
             if let target {
                 GitWorkspaceWindowRoot(target: target)

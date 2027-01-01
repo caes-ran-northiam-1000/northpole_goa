@@ -272,7 +272,7 @@ struct NorthPoleMainView: View {
                 sidebarVisible = true
                 sidebarSearchFocused = true
             }
-            railButton("square.grid.2x2", title: "Workspace insights", selected: false) {
+            railButton("square.grid.2x2", title: "Workspace insights", selected: activePage == "insights") {
                 openWorkspaceInsights()
             }
             railButton("magnifyingglass", title: "Search folders", selected: false) {
@@ -350,7 +350,7 @@ struct NorthPoleMainView: View {
                     sidebarDestination("Home", icon: "house", selected: isHomePage(activePage)) {
                         navigate(to: "home")
                     }
-                    sidebarDestination("Insights", icon: "square.grid.2x2", selected: false) {
+                    sidebarDestination("Insights", icon: "square.grid.2x2", selected: activePage == "insights") {
                         openWorkspaceInsights()
                     }
                     sidebarDestination("Recently opened", icon: "clock", selected: activePage == "recent") {
@@ -479,6 +479,9 @@ struct NorthPoleMainView: View {
                 homeCanvas
             } else if activePage == "recent" {
                 recentCanvas
+            } else if activePage == "insights" {
+                WorkspaceInsightsView(workspaceID: activeWorkspaceID)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 repositoryDetail
             }
@@ -687,6 +690,7 @@ struct NorthPoleMainView: View {
         return switch tab {
         case "home": "Home"
         case "recent": "Recent"
+        case "insights": "Insights"
         default: URL(fileURLWithPath: tab).lastPathComponent
         }
     }
@@ -696,12 +700,13 @@ struct NorthPoleMainView: View {
         return switch tab {
         case "home": "house"
         case "recent": "clock"
+        case "insights": "square.grid.2x2"
         default: "folder"
         }
     }
 
     private func openWorkspaceInsights() {
-        openWindow(value: WorkspaceInsightsWindow(workspaceID: activeWorkspaceID))
+        navigate(to: "insights")
     }
 
     private func navigate(to page: String) {
