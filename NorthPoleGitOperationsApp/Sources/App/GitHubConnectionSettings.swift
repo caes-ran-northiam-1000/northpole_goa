@@ -38,7 +38,7 @@ struct GitHubConnectionSettings: View {
                 if let refreshReason = connection.permissionRefreshReason {
                     Label("Reconnect required for current GitHub permissions", systemImage: "exclamationmark.lock.fill")
                         .rbwmFont(size: 11, weight: .semibold)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.statusWarning)
                     Text(refreshReason)
                         .rbwmFont(size: 11)
                         .foregroundStyle(Color.textSecondary)
@@ -94,7 +94,7 @@ struct GitHubConnectionSettings: View {
             if let message {
                 Text(message)
                     .rbwmFont(size: 13)
-                    .foregroundStyle(isMessageError ? .red : .secondary)
+                    .foregroundStyle(isMessageError ? Color.statusDanger : .secondary)
                     .textSelection(.enabled)
             }
         }

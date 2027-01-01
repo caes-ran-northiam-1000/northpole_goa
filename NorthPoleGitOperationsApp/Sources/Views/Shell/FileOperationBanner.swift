@@ -4,6 +4,7 @@ struct ProcessActivityHub: View {
     @Bindable var operationCenter: FileOperationCenter
     let onManageRecovery: () -> Void
 
+    @AppStorage("rbwm.accentsEnabled") private var accentsEnabled = true
     @State private var isPresented = false
     @State private var history: [OperationHistoryRecord] = []
     @State private var historyError: String?
@@ -41,10 +42,13 @@ struct ProcessActivityHub: View {
                     Text(activityCount.formatted())
                             .rbwmFont(size: 9, weight: .semibold)
                             .monospacedDigit()
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(accentsEnabled ? Color.white : Color.textPrimary)
                             .padding(.horizontal, 4)
                             .frame(minWidth: 15, minHeight: 15)
-                            .background(Color.themeAccent, in: Capsule())
+                            .background(
+                                accentsEnabled ? Color("themeAccent") : Color.searchAddressBackground,
+                                in: Capsule()
+                            )
                             .offset(x: 3, y: -3)
                     }
                 }
@@ -102,7 +106,7 @@ struct ProcessActivityHub: View {
                     if let historyError {
                         Label(historyError, systemImage: "exclamationmark.triangle")
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.statusDanger)
                             .fixedSize(horizontal: false, vertical: true)
                     } else if recentHistory.isEmpty && activeProgress == nil && operationCenter.queuedTitles.isEmpty {
                         ContentUnavailableView(

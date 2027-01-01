@@ -187,7 +187,7 @@ struct WorkflowLibraryView: View {
                                 Text(isEnabled(recipe) ? "ENABLED" : "DISABLED")
                                     .font(.caption2.weight(.bold))
                                     .tracking(0.5)
-                                    .foregroundStyle(isEnabled(recipe) ? Color.green : Color.secondary)
+                                    .foregroundStyle(isEnabled(recipe) ? Color.statusSuccess : Color.secondary)
                             }
                         }
                         Divider()
@@ -269,7 +269,7 @@ struct WorkflowLibraryView: View {
                         if recipe.containsShellCommands {
                             Label("Shell commands are powerful. Their actual effects depend on the script and may include local writes or network activity.", systemImage: "exclamationmark.triangle")
                                 .font(.caption)
-                                .foregroundStyle(Color.orange)
+                                .foregroundStyle(Color.statusWarning)
                                 .padding(11)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 10))
@@ -326,7 +326,7 @@ struct WorkflowLibraryView: View {
                                             Image(systemName: target.state == .completed ? "checkmark.circle.fill" :
                                                     target.state == .failed ? "xmark.circle.fill" :
                                                     target.state == .cancelled ? "stop.circle" : "exclamationmark.circle")
-                                                .foregroundStyle(target.state == .completed ? Color.green : Color.orange)
+                                                .foregroundStyle(target.state == .completed ? Color.statusSuccess : Color.statusWarning)
                                             Text(target.repositoryName).font(.caption.weight(.medium))
                                             Spacer()
                                             Text(target.state.rawValue.capitalized)
@@ -476,7 +476,7 @@ struct WorkflowLibraryView: View {
         Text(impact.title.uppercased())
             .font(.caption2.weight(.bold))
             .tracking(0.5)
-            .foregroundStyle(impact == .readOnly ? Color.green : Color.orange)
+            .foregroundStyle(impact == .readOnly ? Color.statusSuccess : Color.statusWarning)
             .padding(.horizontal, 9)
             .padding(.vertical, 6)
             .background(Color.searchAddressBackground, in: Capsule())
@@ -759,7 +759,7 @@ private struct WorkflowRecipeEditorSheet: View {
                                 .background(Color.searchAddressBackground, in: RoundedRectangle(cornerRadius: 9))
                             }
                             Label("Do not store passwords or tokens as defaults. Per-run values are passed to the local process and can be exposed by the command itself.", systemImage: "exclamationmark.triangle")
-                                .font(.caption).foregroundStyle(Color.orange)
+                                .font(.caption).foregroundStyle(Color.statusWarning)
                         }
                         .padding(.vertical, 5)
                     } label: {
@@ -850,9 +850,9 @@ private struct WorkflowRecipeEditorSheet: View {
                     }
 
                     Label("Shell commands are not sandboxed. Impact levels are declarations, not enforcement boundaries. Review commands and targets before every run.", systemImage: "exclamationmark.triangle")
-                        .font(.caption).foregroundStyle(Color.orange)
+                        .font(.caption).foregroundStyle(Color.statusWarning)
                     if let validationError {
-                        Text(validationError).font(.caption).foregroundStyle(Color.red)
+                        Text(validationError).font(.caption).foregroundStyle(Color.statusDanger)
                     }
                 }
                 .padding(.bottom, 12)
@@ -975,7 +975,7 @@ private struct WorkflowPlanReviewSheet: View {
                                 systemImage: "exclamationmark.triangle"
                             )
                             .font(.caption)
-                            .foregroundStyle(Color.orange)
+                            .foregroundStyle(Color.statusWarning)
                         }
                         Label("Do not enter passwords or access tokens. Shell commands can expose input values in their own output or process environment.", systemImage: "info.circle")
                             .font(.caption2).foregroundStyle(Color.textSecondary)
@@ -993,7 +993,7 @@ private struct WorkflowPlanReviewSheet: View {
                             if !target.preconditionIssues.isEmpty {
                                 Label("Potential blockers: " + target.preconditionIssues.joined(separator: ", "), systemImage: "exclamationmark.triangle")
                                     .font(.caption)
-                                    .foregroundStyle(Color.orange)
+                                    .foregroundStyle(Color.statusWarning)
                             }
                             Text("Snapshot updated \(target.snapshotUpdatedAt, style: .relative) ago")
                                 .font(.caption2).foregroundStyle(Color.textSecondary)
@@ -1045,7 +1045,7 @@ private struct WorkflowPlanReviewSheet: View {
                     }
                     if let report { reportView(report) }
                     if let historyWarning {
-                        Text(historyWarning).font(.caption).foregroundStyle(Color.orange)
+                        Text(historyWarning).font(.caption).foregroundStyle(Color.statusWarning)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1086,7 +1086,7 @@ private struct WorkflowPlanReviewSheet: View {
     private var impactBadge: some View {
         Text(plan.recipe.impact.title.uppercased())
             .font(.caption2.weight(.bold))
-            .foregroundStyle(plan.recipe.impact == .readOnly ? Color.green : Color.orange)
+            .foregroundStyle(plan.recipe.impact == .readOnly ? Color.statusSuccess : Color.statusWarning)
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(Color.searchAddressBackground, in: Capsule())
@@ -1103,7 +1103,7 @@ private struct WorkflowPlanReviewSheet: View {
             if plan.recipe.containsShellCommands {
                 Label("Commands run locally with the repository root as their working directory. NorthPole does not sandbox shell commands.", systemImage: "terminal")
                     .font(.caption)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
         }
         .padding(12)
@@ -1132,7 +1132,7 @@ private struct WorkflowPlanReviewSheet: View {
                                 outcome.state == .failed ? "xmark.circle.fill" :
                                 outcome.state == .stale ? "arrow.clockwise.circle" :
                                 outcome.state == .cancelled ? "stop.circle" : "exclamationmark.circle")
-                            .foregroundStyle(outcome.state == .completed ? Color.green : Color.orange)
+                            .foregroundStyle(outcome.state == .completed ? Color.statusSuccess : Color.statusWarning)
                         Text(outcome.repositoryName).font(.callout.weight(.semibold))
                         Spacer()
                         Text(outcome.state.rawValue.capitalized)
@@ -1145,7 +1145,7 @@ private struct WorkflowPlanReviewSheet: View {
                             HStack {
                                 Label(step.title, systemImage: step.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill")
                                     .font(.caption.weight(.medium))
-                                    .foregroundStyle(step.succeeded ? Color.green : Color.red)
+                                    .foregroundStyle(step.succeeded ? Color.statusSuccess : Color.statusDanger)
                                 Spacer()
                                 Text(String(format: "%.2fs", step.duration))
                                     .font(.caption2.monospacedDigit())
@@ -1270,7 +1270,7 @@ private struct WorkflowRunHistoryDetailSheet: View {
                             Image(systemName: target.state == .completed ? "checkmark.circle.fill" :
                                     target.state == .failed ? "xmark.circle.fill" :
                                     target.state == .cancelled ? "stop.circle" : "exclamationmark.circle")
-                                .foregroundStyle(target.state == .completed ? Color.green : Color.orange)
+                                .foregroundStyle(target.state == .completed ? Color.statusSuccess : Color.statusWarning)
                                 .font(.system(size: 16))
                                 .frame(width: 20)
                             VStack(alignment: .leading, spacing: 4) {
@@ -1294,7 +1294,7 @@ private struct WorkflowRunHistoryDetailSheet: View {
                 }
             }
             if let exportError {
-                Text(exportError).font(.caption).foregroundStyle(Color.red)
+                Text(exportError).font(.caption).foregroundStyle(Color.statusDanger)
             }
             HStack {
                 Button("Copy summary") {

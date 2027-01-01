@@ -9,12 +9,24 @@ extension Color {
     static let cardSelected = Color("cardSelected")
     static let textPrimary = Color("textPrimary")
     static let textSecondary = Color("textSecondary")
-    static let themeAccent = Color("themeAccent")
+    static var themeAccent: Color { adaptiveAccent(Color("themeAccent")) }
+    static var statusSuccess: Color { adaptiveAccent(.green) }
+    static var statusWarning: Color { adaptiveAccent(.orange) }
+    static var statusDanger: Color { adaptiveAccent(.red) }
+    static var statusInfo: Color { adaptiveAccent(.blue) }
     static let sidePanelBackground = Color("sidePanelBackground")
     static let searchAddressBackground = Color("searchAddressBackground")
     static let headerBackground = Color("headerBackground")
     static let tabStripBackground = Color.headerBackground
     static let canvasBackground = Color("canvasBackground")
+
+    static func adaptiveAccent(_ color: Color) -> Color {
+        accentsEnabled ? color : .textSecondary
+    }
+
+    private static var accentsEnabled: Bool {
+        UserDefaults.standard.object(forKey: "rbwm.accentsEnabled") as? Bool ?? true
+    }
 }
 
 enum AppAppearance: String, CaseIterable, Identifiable {
@@ -43,12 +55,13 @@ enum AppAppearance: String, CaseIterable, Identifiable {
 
 private struct AppAppearanceModifier: ViewModifier {
     @AppStorage("rbwm.appearance") private var appearanceRawValue = AppAppearance.system.rawValue
+    @AppStorage("rbwm.accentsEnabled") private var accentsEnabled = true
 
     func body(content: Content) -> some View {
         let appearance = AppAppearance(rawValue: appearanceRawValue) ?? .system
         content
             .preferredColorScheme(appearance.colorScheme)
-            .tint(Color.themeAccent)
+            .tint(accentsEnabled ? Color("themeAccent") : Color.textSecondary)
     }
 }
 
@@ -76,16 +89,21 @@ struct NorthPoleSurface: ViewModifier {
 
 struct NorthPoleActionStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
+    @AppStorage("rbwm.accentsEnabled") private var accentsEnabled = true
     var prominent = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(prominent ? (colorScheme == .dark ? Color(red: 0.06, green: 0.10, blue: 0.15) : .white) : Color.textPrimary)
+            .foregroundStyle(
+                prominent && accentsEnabled
+                    ? (colorScheme == .dark ? Color(red: 0.06, green: 0.10, blue: 0.15) : .white)
+                    : Color.textPrimary
+            )
             .padding(.horizontal, 13)
             .padding(.vertical, 8)
             .background {
                 RoundedRectangle(cornerRadius: 10)
-                    .fill(prominent ? Color.themeAccent :
+                    .fill(prominent && accentsEnabled ? Color("themeAccent") :
                         (configuration.isPressed ? Color.cardSelected : Color.searchAddressBackground))
             }
             .overlay {

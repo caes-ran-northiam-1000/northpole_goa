@@ -473,7 +473,7 @@ struct GitPanel: View {
                 )
             }
             if let errorMessage, status != nil {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger)
             }
         }
         .padding(isStandalone ? 22 : 12)
@@ -768,29 +768,29 @@ struct GitPanel: View {
         if status.pillState == .conflicts {
             title = "Conflicts"
             symbol = "exclamationmark.triangle.fill"
-            tint = .red
+            tint = Color.statusDanger
         } else if status.snapshotIsStale {
             title = "Stale snapshot"
             symbol = "clock.badge.exclamationmark"
-            tint = .orange
+            tint = Color.statusWarning
         } else if status.behind > 0 && status.entries.isEmpty && status.ahead == 0 {
             title = "Behind"
             symbol = "arrow.down.circle.fill"
-            tint = .blue
+            tint = Color.statusInfo
         } else {
             switch status.pillState {
             case .clean:
                 title = "Clean"
                 symbol = "checkmark.circle.fill"
-                tint = .green
+                tint = Color.statusSuccess
             case .changes:
                 title = "Changes"
                 symbol = "circle.lefthalf.filled"
-                tint = .orange
+                tint = Color.statusWarning
             case .conflicts:
                 title = "Conflicts"
                 symbol = "exclamationmark.triangle.fill"
-                tint = .red
+                tint = Color.statusDanger
             }
         }
         return Label(title, systemImage: symbol)
@@ -811,15 +811,15 @@ struct GitPanel: View {
             Rectangle().fill(Color.outline).frame(width: 1, height: 40)
             summaryMetric(title: "CHANGES", value: "\(status.entries.count)",
                           detail: "\(staged) staged · \(unstaged) unstaged",
-                          symbol: "square.stack.3d.up", tint: status.entries.isEmpty ? .green : .orange)
+                          symbol: "square.stack.3d.up", tint: status.entries.isEmpty ? Color.statusSuccess : Color.statusWarning)
             Rectangle().fill(Color.outline).frame(width: 1, height: 40)
             summaryMetric(title: "OUTGOING", value: "\(status.ahead)",
                           detail: status.upstream == nil ? "no upstream" : "commits to push",
-                          symbol: "arrow.up", tint: status.ahead > 0 ? .orange : .textSecondary)
+                          symbol: "arrow.up", tint: status.ahead > 0 ? Color.statusWarning : .textSecondary)
             Rectangle().fill(Color.outline).frame(width: 1, height: 40)
             summaryMetric(title: "INCOMING", value: "\(status.behind)",
                           detail: status.upstream == nil ? "no upstream" : "commits to pull",
-                          symbol: "arrow.down", tint: status.behind > 0 ? .blue : .textSecondary)
+                          symbol: "arrow.down", tint: status.behind > 0 ? Color.statusInfo : .textSecondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 13)
@@ -931,10 +931,10 @@ struct GitPanel: View {
                         systemImage: "clock.badge.exclamationmark"
                     )
                     .rbwmFont(size: 11, weight: .medium)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(Color.statusWarning)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .background(Color.orange.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
+                    .background(Color.statusWarning.opacity(0.09), in: RoundedRectangle(cornerRadius: 12))
                 }
 
                 LazyVGrid(
@@ -950,7 +950,7 @@ struct GitPanel: View {
                             ? "No staged, modified, or untracked files."
                             : "\(status.entries.filter { $0.index != nil }.count) staged · \(status.entries.filter { $0.worktree != nil || $0.isUntracked }.count) unstaged",
                         symbol: status.entries.isEmpty ? "checkmark.circle.fill" : "square.stack.3d.up",
-                        tint: status.entries.isEmpty ? .green : .orange
+                        tint: status.entries.isEmpty ? Color.statusSuccess : Color.statusWarning
                     ) {
                         selectedSection = .changes
                     }
@@ -973,7 +973,7 @@ struct GitPanel: View {
                             : "↑ \(status.ahead) outgoing · ↓ \(status.behind) incoming",
                         symbol: "arrow.triangle.2.circlepath",
                         tint: status.upstream == nil ? .textSecondary
-                            : status.ahead + status.behind == 0 ? .green : .orange
+                            : status.ahead + status.behind == 0 ? Color.statusSuccess : Color.statusWarning
                     ) {
                         selectedSection = .sync
                     }
@@ -1000,10 +1000,10 @@ struct GitPanel: View {
                     if status.entries.isEmpty {
                         Label("Working tree clean", systemImage: "checkmark.circle")
                             .rbwmFont(size: 12, weight: .medium)
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(Color.statusSuccess)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .padding(14)
-                            .background(Color.green.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Color.statusSuccess.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                     } else {
                         VStack(spacing: 0) {
                             ForEach(status.entries.prefix(6)) { entry in
@@ -1033,11 +1033,11 @@ struct GitPanel: View {
                                     Spacer(minLength: 8)
                                     Text(entryStatusTitle(entry))
                                         .rbwmFont(size: 9, weight: .bold)
-                                        .foregroundStyle(entry.isConflicted ? Color.red : Color.textSecondary)
+                                        .foregroundStyle(entry.isConflicted ? Color.statusDanger : Color.textSecondary)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 4)
                                         .background(
-                                            entry.isConflicted ? Color.red.opacity(0.09) : Color.searchAddressBackground,
+                                            entry.isConflicted ? Color.statusDanger.opacity(0.09) : Color.searchAddressBackground,
                                             in: Capsule()
                                         )
                                 }
@@ -1200,17 +1200,17 @@ struct GitPanel: View {
     private func changedFileDescription(_ entry: GitEntry) -> some View {
         let (symbol, tint): (String, Color)
         if entry.isConflicted {
-            (symbol, tint) = ("exclamationmark.triangle.fill", .red)
+            (symbol, tint) = ("exclamationmark.triangle.fill", Color.statusDanger)
         } else if entry.isUntracked {
-            (symbol, tint) = ("plus.circle.fill", .green)
+            (symbol, tint) = ("plus.circle.fill", Color.statusSuccess)
         } else if entry.index != nil && entry.worktree != nil {
-            (symbol, tint) = ("arrow.triangle.2.circlepath", .orange)
+            (symbol, tint) = ("arrow.triangle.2.circlepath", Color.statusWarning)
         } else if entry.index != nil {
-            (symbol, tint) = ("checkmark.circle.fill", .blue)
+            (symbol, tint) = ("checkmark.circle.fill", Color.statusInfo)
         } else if entry.worktree == .deleted {
-            (symbol, tint) = ("minus.circle.fill", .red)
+            (symbol, tint) = ("minus.circle.fill", Color.statusDanger)
         } else {
-            (symbol, tint) = ("pencil.circle.fill", .orange)
+            (symbol, tint) = ("pencil.circle.fill", Color.statusWarning)
         }
         return HStack(spacing: 10) {
             Image(systemName: symbol)

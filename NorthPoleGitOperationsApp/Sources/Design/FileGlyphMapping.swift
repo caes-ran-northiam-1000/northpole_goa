@@ -22,22 +22,22 @@ enum FileGlyphMapping {
     static func glyph(for type: UTType?) -> Glyph {
         guard let type else { return generic }
         if type.conforms(to: .pdf) {
-            return Glyph(symbolName: "doc.richtext.fill", tint: .red)
+            return Glyph(symbolName: "doc.richtext.fill", tint: .adaptiveAccent(.red))
         }
         if type.conforms(to: .image) {
-            return Glyph(symbolName: "photo.fill", tint: .green)
+            return Glyph(symbolName: "photo.fill", tint: .adaptiveAccent(.green))
         }
         if type.conforms(to: .movie) || type.conforms(to: .video) {
-            return Glyph(symbolName: "film.fill", tint: .purple)
+            return Glyph(symbolName: "film.fill", tint: .adaptiveAccent(.purple))
         }
         if type.conforms(to: .audio) {
-            return Glyph(symbolName: "music.note", tint: .pink)
+            return Glyph(symbolName: "music.note", tint: .adaptiveAccent(.pink))
         }
         if type.conforms(to: .archive) {
-            return Glyph(symbolName: "archivebox.fill", tint: .brown)
+            return Glyph(symbolName: "archivebox.fill", tint: .adaptiveAccent(.brown))
         }
         if type.conforms(to: .sourceCode) || type.conforms(to: .script) {
-            return Glyph(symbolName: "chevron.left.forwardslash.chevron.right", tint: .blue)
+            return Glyph(symbolName: "chevron.left.forwardslash.chevron.right", tint: .adaptiveAccent(.blue))
         }
         return generic
     }

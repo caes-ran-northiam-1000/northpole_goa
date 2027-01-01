@@ -282,7 +282,7 @@ struct WorkspaceInsightsView: View {
             HStack {
                 if item.conflicts > 0 {
                     Label("\(item.conflicts) conflicts", systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.statusDanger)
                 }
                 Spacer()
                 Button("Stage all and commit…") {
@@ -332,8 +332,8 @@ struct WorkspaceInsightsView: View {
     private func attentionCard(_ item: WorkspaceRepositoryInsight) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             cardHeader(item, detail: item.root.path)
-            if let issue = item.issue { Text(issue).foregroundStyle(.orange) }
-            if item.conflicts > 0 { Text("\(item.conflicts) conflicted files").foregroundStyle(.red) }
+            if let issue = item.issue { Text(issue).foregroundStyle(Color.statusWarning) }
+            if item.conflicts > 0 { Text("\(item.conflicts) conflicted files").foregroundStyle(Color.statusDanger) }
             if !item.untrackedBranches.isEmpty {
                 Text("No upstream: " + item.untrackedBranches.map(\.name).joined(separator: ", "))
                     .font(.callout).foregroundStyle(Color.textSecondary)
@@ -507,7 +507,7 @@ private struct InsightCommitSheet: View {
                 .foregroundStyle(Color.textSecondary)
             TextField("Commit message", text: $message)
                 .textFieldStyle(.roundedBorder)
-            if let error { Text(error).foregroundStyle(.red).textSelection(.enabled) }
+            if let error { Text(error).foregroundStyle(Color.statusDanger).textSelection(.enabled) }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.disabled(busy)

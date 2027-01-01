@@ -166,9 +166,9 @@ struct WorkspaceCommandCenterView: View {
             }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 124), spacing: 9)], spacing: 9) {
                 metric("With changes", changedCount, "doc.text", Color.primary)
-                metric("Conflicts", conflictCount, "exclamationmark.triangle", conflictCount > 0 ? Color.red : Color.secondary)
-                metric("Branch sync", divergedCount, "arrow.triangle.branch", divergedCount > 0 ? Color.orange : Color.secondary)
-                metric("Stale snapshots", staleCount, "clock.badge.exclamationmark", staleCount > 0 ? Color.orange : Color.secondary)
+                metric("Conflicts", conflictCount, "exclamationmark.triangle", conflictCount > 0 ? Color.statusDanger : Color.secondary)
+                metric("Branch sync", divergedCount, "arrow.triangle.branch", divergedCount > 0 ? Color.statusWarning : Color.secondary)
+                metric("Stale snapshots", staleCount, "clock.badge.exclamationmark", staleCount > 0 ? Color.statusWarning : Color.secondary)
             }
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
@@ -199,7 +199,7 @@ struct WorkspaceCommandCenterView: View {
                             Button { onOpenRepository(item.root) } label: {
                                 HStack(spacing: 9) {
                                     Image(systemName: item.conflictCount > 0 ? "exclamationmark.triangle.fill" : item.status.snapshotIsStale ? "clock.badge.exclamationmark" : "arrow.triangle.branch")
-                                        .foregroundStyle(item.conflictCount > 0 ? Color.red : item.status.snapshotIsStale ? Color.orange : Color.themeAccent)
+                                        .foregroundStyle(item.conflictCount > 0 ? Color.statusDanger : item.status.snapshotIsStale ? Color.statusWarning : Color.themeAccent)
                                         .frame(width: 18)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(item.root.lastPathComponent).font(.callout.weight(.medium))
@@ -210,7 +210,7 @@ struct WorkspaceCommandCenterView: View {
                                     }
                                     Spacer(minLength: 6)
                                     if item.status.snapshotIsStale {
-                                        Text("Stale").font(.caption2.weight(.semibold)).foregroundStyle(Color.orange)
+                                        Text("Stale").font(.caption2.weight(.semibold)).foregroundStyle(Color.statusWarning)
                                     }
                                     Image(systemName: "chevron.right").font(.caption2.weight(.semibold)).foregroundStyle(Color.textSecondary)
                                 }

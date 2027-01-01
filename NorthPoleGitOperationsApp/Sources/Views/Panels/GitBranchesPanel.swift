@@ -77,7 +77,7 @@ struct GitBranchesPanel: View {
             if let githubConnectionError {
                 Text("GitHub account status unavailable: \(githubConnectionError)")
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             } else if let accountLogin = githubConnection?.accountLogin {
                 Label("GitHub connected as @\(accountLogin)", systemImage: "person.crop.circle.fill")
@@ -99,7 +99,7 @@ struct GitBranchesPanel: View {
             if let errorMessage {
                 Text(errorMessage)
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             }
 
@@ -638,7 +638,7 @@ struct GitBranchesPanel: View {
             } else if let error = comparisonErrors[branch.id] {
                 Text(error)
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             } else if let comparisons = comparisonsByBranch[branch.id], comparisons.isEmpty {
                 Text("No other local branches to compare.")

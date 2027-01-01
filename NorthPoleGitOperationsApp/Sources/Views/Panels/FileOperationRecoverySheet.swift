@@ -85,7 +85,7 @@ struct FileOperationRecoverySheet: View {
                             systemImage: "exclamationmark.triangle"
                         )
                         .rbwmFont(size: 12)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusWarning)
                         .fixedSize(horizontal: false, vertical: true)
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -111,7 +111,7 @@ struct FileOperationRecoverySheet: View {
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Color.orange.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
+                        .background(Color.statusWarning.opacity(0.07), in: RoundedRectangle(cornerRadius: 9))
                     }
                     HStack {
                         Button("Resume \(job.pendingCount) pending") {
@@ -160,7 +160,7 @@ struct FileOperationRecoverySheet: View {
                         VStack(alignment: .trailing, spacing: 6) {
                             Label("Review required", systemImage: "exclamationmark.triangle")
                                 .rbwmFont(size: 12)
-                                .foregroundStyle(.orange)
+                                .foregroundStyle(Color.statusWarning)
                             Button("Dismiss record", role: .destructive) {
                                 onDismissUndo(entry.id)
                             }

@@ -75,7 +75,7 @@ struct GitCommitComposerSheet: View {
                         ForEach(stagedEntries) { entry in
                             HStack(spacing: 8) {
                                 Image(systemName: entry.isConflicted ? "exclamationmark.triangle.fill" : "doc.text")
-                                    .foregroundStyle(entry.isConflicted ? Color.red : Color.themeAccent)
+                                    .foregroundStyle(entry.isConflicted ? Color.statusDanger : Color.themeAccent)
                                 Text(entry.path)
                                     .font(.system(.caption, design: .monospaced))
                                     .lineLimit(1)
@@ -106,7 +106,7 @@ struct GitCommitComposerSheet: View {
                 Spacer()
                 Text("\(subjectCount)/72")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(overRecommendedLength ? Color.orange : Color.textSecondary)
+                    .foregroundStyle(overRecommendedLength ? Color.statusWarning : Color.textSecondary)
             }
             TextField("Short summary", text: $subject)
                 .textFieldStyle(.roundedBorder)
@@ -136,13 +136,13 @@ struct GitCommitComposerSheet: View {
                 if overRecommendedLength {
                     Text("Long subject")
                         .font(.caption)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.statusWarning)
                 }
             }
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             }
 

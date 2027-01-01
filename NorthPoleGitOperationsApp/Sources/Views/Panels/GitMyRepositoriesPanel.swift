@@ -98,7 +98,7 @@ struct GitMyRepositoriesPanel: View {
                     if let loadError {
                         Label(loadError, systemImage: "exclamationmark.triangle")
                             .rbwmFont(size: 12)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Color.statusWarning)
                             .textSelection(.enabled)
                     }
                 }
@@ -136,7 +136,7 @@ struct GitMyRepositoriesPanel: View {
             if let loadError, !repositories.isEmpty {
                 Label(loadError, systemImage: "exclamationmark.triangle")
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
                     .textSelection(.enabled)
             }
         }
@@ -517,7 +517,7 @@ private struct GitHubRepositoryEditorSheet: View {
                     .foregroundStyle(Color.themeAccent)
             }
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Spacer()

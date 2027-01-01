@@ -7,6 +7,7 @@ struct GitHighlightedDiffView: NSViewRepresentable {
     let filePath: String?
     let colorScheme: ColorScheme
     var backgroundColorName: String? = nil
+    @AppStorage("rbwm.accentsEnabled") private var accentsEnabled = true
     @Environment(\.rbwmFontFace) private var fontFace
     @Environment(\.rbwmTextScale) private var textScale
 
@@ -22,7 +23,8 @@ struct GitHighlightedDiffView: NSViewRepresentable {
     func updateNSView(_ webView: WKWebView, context: Context) {
         context.coordinator.update(webView, diff: diff, filePath: filePath, colorScheme: colorScheme,
                                    fontFace: fontFace, textScale: textScale,
-                                   backgroundColorName: backgroundColorName)
+                                   backgroundColorName: backgroundColorName,
+                                   accentsEnabled: accentsEnabled)
     }
 
     private static let html = #"""
@@ -78,6 +80,8 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
         let foreground: String
         let muted: String
         let accent: String
+        let added: String
+        let removed: String
     }
 
     private var latestStyle: ViewerStyle?
@@ -89,7 +93,8 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
     private var pageLoaded = false
 
     func update(_ webView: WKWebView, diff: String, filePath: String?, colorScheme: ColorScheme,
-                fontFace: String, textScale: CGFloat, backgroundColorName: String?) {
+                fontFace: String, textScale: CGFloat, backgroundColorName: String?,
+                accentsEnabled: Bool) {
         let dark = colorScheme == .dark
         let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         func color(_ name: String, fallback: String) -> String {
@@ -112,7 +117,16 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
             ),
             foreground: color("textPrimary", fallback: dark ? "#F4F4F4" : "#252525"),
             muted: color("textSecondary", fallback: dark ? "#A6A6A6" : "#727272"),
-            accent: color("themeAccent", fallback: dark ? "#D1D1D1" : "#404040")
+            accent: color(
+                accentsEnabled ? "themeAccent" : "textSecondary",
+                fallback: dark ? "#A6A6A6" : "#727272"
+            ),
+            added: accentsEnabled
+                ? (dark ? "rgba(46,160,67,.2)" : "rgba(46,160,67,.13)")
+                : (dark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.045)"),
+            removed: accentsEnabled
+                ? (dark ? "rgba(248,81,73,.2)" : "rgba(248,81,73,.14)")
+                : (dark ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.045)")
         )
         let assessment = GitDiffPolicy.assess(diff)
         latestNotice = assessment.notice
@@ -142,10 +156,13 @@ final class GitHighlightedDiffCoordinator: NSObject, WKNavigationDelegate {
                 body.style.setProperty('--muted', muted);
                 body.style.setProperty('--hunk', 'color-mix(in srgb, ' + accent + ' 10%, transparent)');
                 body.style.setProperty('--hunk-text', accent);
+                body.style.setProperty('--added', added);
+                body.style.setProperty('--removed', removed);
                 """,
                 arguments: ["theme": style.theme, "font": style.font, "size": style.size,
                             "background": style.background, "foreground": style.foreground,
-                            "muted": style.muted, "accent": style.accent],
+                            "muted": style.muted, "accent": style.accent,
+                            "added": style.added, "removed": style.removed],
                 in: nil, in: .page
             ) { result in
                 if case .failure(let error) = result {

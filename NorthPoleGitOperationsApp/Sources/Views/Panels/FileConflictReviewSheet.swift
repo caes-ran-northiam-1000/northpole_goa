@@ -186,7 +186,7 @@ struct FileConflictReviewSheet: View {
             if decision.conflict.sourceIsDirectory != decision.conflict.destinationIsDirectory {
                 Label("Different item types", systemImage: "exclamationmark.triangle")
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
         }
         .padding(.leading, 32)
@@ -197,7 +197,7 @@ struct FileConflictReviewSheet: View {
         if resolutions[decision.conflict.id] == .replace {
             Label("The existing item will be moved to the macOS Bin first.", systemImage: "archivebox")
                 .rbwmFont(size: 11)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Color.statusWarning)
                 .padding(.leading, 32)
         } else if resolutions[decision.conflict.id] == .mergeDirectories {
             Label("Matching folders will be merged. Nested name collisions will keep both copies.", systemImage: "arrow.triangle.merge")

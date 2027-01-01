@@ -56,7 +56,7 @@ struct BringBranchesSheet: View {
                 .rbwmFont(size: 11)
                 .foregroundStyle(Color.textSecondary)
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -118,7 +118,7 @@ struct RenameBranchSheet: View {
                 .rbwmTextInputShortcutScope()
                 .textFieldStyle(.roundedBorder)
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -179,7 +179,7 @@ struct CreateRemoteBranchSheet: View {
                 .rbwmFont(size: 12)
                 .foregroundStyle(Color.textSecondary)
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -247,7 +247,7 @@ struct RenameRemoteBranchSheet: View {
                 .rbwmFont(size: 12)
                 .foregroundStyle(Color.textSecondary)
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }
@@ -356,7 +356,7 @@ struct SetUpstreamSheet: View {
                 .labelsHidden()
             }
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Button("Cancel", role: .cancel) { dismiss() }

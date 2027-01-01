@@ -110,7 +110,7 @@ struct GitHubStatusSection: View {
             if let errorMessage {
                 Text(errorMessage)
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             } else if let repositoryStatus {
                 repositoryContent(repositoryStatus)
@@ -185,10 +185,10 @@ struct GitHubStatusSection: View {
     private func color(for check: GitHubCheckRun) -> Color {
         guard check.status == "completed" else { return .secondary }
         switch check.conclusion {
-        case "success", "neutral", "skipped": return .green
-        case "failure", "timed_out", "action_required", "startup_failure": return .red
+        case "success", "neutral", "skipped": return Color.statusSuccess
+        case "failure", "timed_out", "action_required", "startup_failure": return Color.statusDanger
         case "cancelled": return .secondary
-        default: return .orange
+        default: return Color.statusWarning
         }
     }
 }

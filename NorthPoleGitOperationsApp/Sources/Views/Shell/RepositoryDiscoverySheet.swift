@@ -171,10 +171,10 @@ struct RepositoryDiscoverySheet: View {
             if scannedDirectories > 0 {
                 Text("Scanned \(scannedDirectories.formatted()) directories.").font(.caption).foregroundStyle(Color.textSecondary)
             }
-            if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(Color.red).textSelection(.enabled) }
+            if let errorMessage { Text(errorMessage).font(.caption).foregroundStyle(Color.statusDanger).textSelection(.enabled) }
             if !issues.isEmpty {
                 Text("\(issues.count) folder(s) could not be resolved; details are retained below.")
-                    .font(.caption).foregroundStyle(Color.orange)
+                    .font(.caption).foregroundStyle(Color.statusWarning)
                 ScrollView {
                     Text(issues.joined(separator: "\n")).font(.caption.monospaced()).textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)

@@ -166,7 +166,7 @@ struct GitMoreOperationsPanel: View {
                             systemImage: createResultIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
                         )
                         .rbwmFont(size: 12)
-                        .foregroundStyle(createResultIsError ? Color.orange : Color.green)
+                        .foregroundStyle(createResultIsError ? Color.statusWarning : Color.statusSuccess)
                         .textSelection(.enabled)
                         if let createdRepositoryURL {
                             Link("Open GitHub repository", destination: createdRepositoryURL)
@@ -179,7 +179,7 @@ struct GitMoreOperationsPanel: View {
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .rbwmFont(size: 12)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Color.statusDanger)
                         .textSelection(.enabled)
                 }
 
@@ -189,7 +189,7 @@ struct GitMoreOperationsPanel: View {
                         systemImage: renameResultIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill"
                     )
                     .rbwmFont(size: 12)
-                    .foregroundStyle(renameResultIsError ? Color.orange : Color.green)
+                    .foregroundStyle(renameResultIsError ? Color.statusWarning : Color.statusSuccess)
                     .textSelection(.enabled)
                 }
             }
@@ -245,7 +245,7 @@ struct GitMoreOperationsPanel: View {
             if let remoteNameValidationMessage {
                 Text(remoteNameValidationMessage)
                     .rbwmFont(size: 10)
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
 
             if localBranches.isEmpty {
@@ -763,12 +763,12 @@ private struct GitHubRepositoryRenameSheet: View {
             if let validationMessage {
                 Text(validationMessage)
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

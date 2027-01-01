@@ -68,11 +68,11 @@ struct GitReleasePreparationSheet: View {
             if let tagPreview { tagPreviewCard(tagPreview) }
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
-                    .font(.caption).foregroundStyle(Color.red).textSelection(.enabled)
+                    .font(.caption).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             if let statusMessage {
                 Label(statusMessage, systemImage: "checkmark.circle.fill")
-                    .font(.caption).foregroundStyle(Color.green).textSelection(.enabled)
+                    .font(.caption).foregroundStyle(Color.statusSuccess).textSelection(.enabled)
             }
             Spacer(minLength: 2)
             footer
@@ -139,7 +139,7 @@ struct GitReleasePreparationSheet: View {
                     .font(.system(size: 11, design: .monospaced))
                     .textSelection(.enabled)
                 Text("Reviewed commit \(String(readiness.objectID.prefix(12))) · clean · synchronized")
-                    .font(.caption).foregroundStyle(Color.green).textSelection(.enabled)
+                    .font(.caption).foregroundStyle(Color.statusSuccess).textSelection(.enabled)
             } else {
                 Text("Fetches remotes, then requires a named branch, configured upstream, clean working tree, and no ahead/behind commits.")
                     .font(.caption).foregroundStyle(Color.textSecondary)

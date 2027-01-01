@@ -119,7 +119,7 @@ struct RepositoryInfoView: View {
                             ProgressView("Reading repository…")
                         } else if let issue {
                             Label(issue, systemImage: "exclamationmark.triangle")
-                                .foregroundStyle(.orange).textSelection(.enabled)
+                                .foregroundStyle(Color.statusWarning).textSelection(.enabled)
                             Button("Initialize Git…") {
                                 openWindow(value: GitInitializationWindow(root: root))
                             }
@@ -214,7 +214,7 @@ struct RepositoryInfoView: View {
             }
             if !conflicts.isEmpty {
                 Label("Resolve conflicts before committing.", systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
             card {
                 Text("Commit staged changes").font(.headline)

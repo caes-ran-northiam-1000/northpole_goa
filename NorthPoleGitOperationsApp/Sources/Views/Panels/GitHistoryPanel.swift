@@ -122,7 +122,7 @@ struct GitHistoryPanel: View {
             if let errorMessage {
               Text(errorMessage)
                 .rbwmFont(size: 12)
-                .foregroundStyle(.red)
+                .foregroundStyle(Color.statusDanger)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
           }

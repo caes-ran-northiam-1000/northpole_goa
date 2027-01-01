@@ -27,13 +27,13 @@ enum FolderColor: String, CaseIterable, Codable, Identifiable, Sendable {
 
     var swatch: Color {
         switch self {
-        case .red: Color(red: 0.91, green: 0.28, blue: 0.29)
-        case .orange: Color(red: 0.96, green: 0.56, blue: 0.20)
-        case .yellow: Color(red: 0.91, green: 0.75, blue: 0.22)
-        case .green: Color(red: 0.28, green: 0.69, blue: 0.43)
-        case .blue: Color(red: 0.29, green: 0.57, blue: 0.91)
-        case .purple: Color(red: 0.61, green: 0.43, blue: 0.83)
-        case .gray: Color(red: 0.52, green: 0.55, blue: 0.59)
+        case .red: .adaptiveAccent(Color(red: 0.91, green: 0.28, blue: 0.29))
+        case .orange: .adaptiveAccent(Color(red: 0.96, green: 0.56, blue: 0.20))
+        case .yellow: .adaptiveAccent(Color(red: 0.91, green: 0.75, blue: 0.22))
+        case .green: .adaptiveAccent(Color(red: 0.28, green: 0.69, blue: 0.43))
+        case .blue: .adaptiveAccent(Color(red: 0.29, green: 0.57, blue: 0.91))
+        case .purple: .adaptiveAccent(Color(red: 0.61, green: 0.43, blue: 0.83))
+        case .gray: .adaptiveAccent(Color(red: 0.52, green: 0.55, blue: 0.59))
         }
     }
 }

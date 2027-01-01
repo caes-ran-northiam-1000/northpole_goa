@@ -60,7 +60,7 @@ struct RemoteBrowserPanel: View {
             connectionSummary(using: activeProvider)
             if isLoading { ProgressView() }
             if let errorMessage {
-                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(.red)
+                Text(errorMessage).rbwmFont(size: 12).foregroundStyle(Color.statusDanger)
             }
             entryList(using: activeProvider)
             selectedEntryDetails

@@ -136,7 +136,7 @@ struct ListContentView: View {
 
     private static func gitColor(_ entry: GitEntry?) -> Color {
         guard let entry else { return .secondary }
-        return entry.isConflicted || entry.index == .deleted || entry.worktree == .deleted ? .red : .orange
+        return entry.isConflicted || entry.index == .deleted || entry.worktree == .deleted ? Color.statusDanger : Color.statusWarning
     }
 }
 

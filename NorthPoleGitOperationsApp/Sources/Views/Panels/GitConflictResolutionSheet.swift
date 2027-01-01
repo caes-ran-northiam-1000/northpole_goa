@@ -60,7 +60,7 @@ struct GitConflictResolutionSheet: View {
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             }
 

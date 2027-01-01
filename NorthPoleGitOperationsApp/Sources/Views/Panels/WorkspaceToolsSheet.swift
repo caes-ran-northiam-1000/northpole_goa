@@ -186,7 +186,7 @@ struct WorkspaceToolsSheet: View {
                     .rbwmFont(size: 12).foregroundStyle(Color.textSecondary)
             }
             if let smartFolderError {
-                Text(smartFolderError).rbwmFont(size: 12).foregroundStyle(.red)
+                Text(smartFolderError).rbwmFont(size: 12).foregroundStyle(Color.statusDanger)
             }
             List {
                 ForEach(smartFolders) { definition in
@@ -260,7 +260,7 @@ struct WorkspaceToolsSheet: View {
                 Button("Build Plan") { buildSyncPlan() }.disabled(comparison == nil)
                 Button("Apply Copies…") { confirmSync = true }.disabled(syncPlan?.actions.isEmpty != false)
             }
-            if let comparisonError { Text(comparisonError).rbwmFont(size: 12).foregroundStyle(.red) }
+            if let comparisonError { Text(comparisonError).rbwmFont(size: 12).foregroundStyle(Color.statusDanger) }
             if let syncMessage { Text(syncMessage).rbwmFont(size: 12).foregroundStyle(Color.textSecondary) }
             if let comparison {
                 HStack(spacing: 13) {
@@ -271,7 +271,7 @@ struct WorkspaceToolsSheet: View {
                 }
                 if comparison.wasTruncated {
                     Label("Comparison reached its safety limit; results are partial.", systemImage: "exclamationmark.triangle")
-                        .rbwmFont(size: 12).foregroundStyle(.orange)
+                        .rbwmFont(size: 12).foregroundStyle(Color.statusWarning)
                 }
                 if let syncPlan {
                     Text("\(syncPlan.actions.count) copy action(s) · \(syncPlan.conflicts.count) conflict(s) · \(ByteFormat.string(from: syncPlan.estimatedBytes)) estimated")
@@ -304,7 +304,7 @@ struct WorkspaceToolsSheet: View {
             }
             Text("Recent operation checkpoints are shared across windows and launches. Paths and file contents are not stored.")
                 .rbwmFont(size: 12).foregroundStyle(Color.textSecondary)
-            if let historyError { Text(historyError).rbwmFont(size: 12).foregroundStyle(.red) }
+            if let historyError { Text(historyError).rbwmFont(size: 12).foregroundStyle(Color.statusDanger) }
             List(history) { record in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {

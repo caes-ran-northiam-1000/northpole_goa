@@ -49,18 +49,18 @@ struct BatchRenameSheet: View {
                 Text("Preview").rbwmFont(size: 17, weight: .semibold)
                 Spacer()
                 Text("\(validCount) valid · \(invalidCount) issues")
-                    .rbwmFont(size: 12).foregroundStyle(invalidCount == 0 ? Color.textSecondary : Color.red)
+                    .rbwmFont(size: 12).foregroundStyle(invalidCount == 0 ? Color.textSecondary : Color.statusDanger)
             }
             List(preview) { entry in
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: entry.isValid ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .foregroundStyle(entry.isValid ? Color.green : Color.red)
+                        .foregroundStyle(entry.isValid ? Color.statusSuccess : Color.statusDanger)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.sourceURL.lastPathComponent)
                             .rbwmFont(size: 12).foregroundStyle(Color.textSecondary)
                         Text(entry.targetName)
                         if let issue = entry.issue {
-                            Text(issue).rbwmFont(size: 11).foregroundStyle(Color.red)
+                            Text(issue).rbwmFont(size: 11).foregroundStyle(Color.statusDanger)
                         }
                     }
                     Spacer(minLength: 0)

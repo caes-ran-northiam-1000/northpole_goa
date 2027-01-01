@@ -47,9 +47,9 @@ struct GitHunkReviewSheet: View {
             HStack(spacing: 10) {
                 Label("\(document?.hunks.count ?? 0) hunks", systemImage: "text.alignleft")
                 Label("+\(selectedAdded)", systemImage: "plus")
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(Color.statusSuccess)
                 Label("−\(selectedRemoved)", systemImage: "minus")
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Color.statusDanger)
                 Spacer()
                 Button("Select all") {
                     selectedHunks = Set(document?.hunks.map(\.id) ?? [])
@@ -87,7 +87,7 @@ struct GitHunkReviewSheet: View {
             if let errorMessage, document != nil {
                 Label(errorMessage, systemImage: "exclamationmark.triangle")
                     .font(.caption)
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(Color.statusDanger)
                     .textSelection(.enabled)
             }
 

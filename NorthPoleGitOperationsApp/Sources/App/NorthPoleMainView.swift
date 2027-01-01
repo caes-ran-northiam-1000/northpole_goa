@@ -379,7 +379,7 @@ struct NorthPoleMainView: View {
                     .padding(12)
             }
             if let errorMessage {
-                Text(errorMessage).font(.caption).foregroundStyle(.orange).padding(10)
+                Text(errorMessage).font(.caption).foregroundStyle(Color.statusWarning).padding(10)
             }
             if isImporting { ProgressView("Checking folders…").controlSize(.small).padding(10) }
         }
@@ -825,7 +825,7 @@ struct NorthPoleMainView: View {
                         } label: {
                             Image(systemName: "trash")
                                 .font(.system(size: 11))
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Color.statusDanger)
                                 .frame(width: 28, height: 30)
                         }
                         .buttonStyle(.plain)
@@ -1445,12 +1445,12 @@ private struct FolderRenameSheet: View {
             if let validationMessage {
                 Text(validationMessage)
                     .rbwmFont(size: 11)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
             if let errorMessage {
                 Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Color.statusDanger)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
             }

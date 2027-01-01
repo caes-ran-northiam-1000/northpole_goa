@@ -169,14 +169,14 @@ struct GitRemoteSyncPanel: View {
         if let errorMessage {
             Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                 .rbwmFont(size: 12)
-                .foregroundStyle(Color.red)
+                .foregroundStyle(Color.statusDanger)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         if let statusMessage {
             Label(statusMessage, systemImage: "checkmark.circle.fill")
                 .rbwmFont(size: 12)
-                .foregroundStyle(Color.green)
+                .foregroundStyle(Color.statusSuccess)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -320,7 +320,7 @@ struct GitRemoteSyncPanel: View {
                 if let githubConnectionError {
                     Label("Saved GitHub connection unavailable", systemImage: "exclamationmark.triangle.fill")
                         .rbwmFont(size: 12, weight: .semibold)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.statusWarning)
                     Text(githubConnectionError)
                         .rbwmFont(size: 11)
                         .foregroundStyle(Color.textSecondary)
@@ -328,7 +328,7 @@ struct GitRemoteSyncPanel: View {
                 } else if let githubConnection, githubConnection.needsPermissionRefresh {
                     Label("Reconnect required for current GitHub permissions", systemImage: "exclamationmark.lock.fill")
                         .rbwmFont(size: 12, weight: .semibold)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.statusWarning)
                     Text(githubConnection.permissionRefreshReason ?? "Reconnect in Settings → Git & GitHub.")
                         .rbwmFont(size: 11)
                         .foregroundStyle(Color.textSecondary)
@@ -341,14 +341,14 @@ struct GitRemoteSyncPanel: View {
                         systemImage: "checkmark.seal.fill"
                     )
                     .rbwmFont(size: 12, weight: .semibold)
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(Color.statusSuccess)
                     Text("The Keychain grant records repo, read:user, and workflow. HTTPS Git operations use this credential; repo is a broad grant and the account must still have access to the target repository.")
                         .rbwmFont(size: 11)
                         .foregroundStyle(Color.textSecondary)
                 } else {
                     Label("No app-managed GitHub credential", systemImage: "person.crop.circle.badge.questionmark")
                         .rbwmFont(size: 12, weight: .semibold)
-                        .foregroundStyle(Color.orange)
+                        .foregroundStyle(Color.statusWarning)
                     Text("Connect GitHub in Settings → Git & GitHub for app-managed HTTPS authentication. Another configured Git credential helper may still authenticate this remote.")
                         .rbwmFont(size: 11)
                         .foregroundStyle(Color.textSecondary)
@@ -499,7 +499,7 @@ struct GitRemoteSyncPanel: View {
                     ? "This branch has local commits and cannot be fast-forwarded safely."
                     : "The tracking branch is already up to date.")
                     .rbwmFont(size: 11)
-                    .foregroundStyle(preview.ahead > 0 ? Color.orange : Color.textSecondary)
+                    .foregroundStyle(preview.ahead > 0 ? Color.statusWarning : Color.textSecondary)
             }
             Button {
                 pendingConfirmation = .safeUpdate(preview)

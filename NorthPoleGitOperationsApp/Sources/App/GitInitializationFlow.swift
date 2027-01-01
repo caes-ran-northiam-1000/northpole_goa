@@ -97,7 +97,7 @@ struct GitInitializationFlow: View {
             if let message {
                 Label(message, systemImage: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                     .rbwmFont(size: 12)
-                    .foregroundStyle(isError ? Color.red : Color.secondary)
+                    .foregroundStyle(isError ? Color.statusDanger : Color.secondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
@@ -140,7 +140,7 @@ struct GitInitializationFlow: View {
             if isInitialized {
                 Label("Git initialized", systemImage: "checkmark.circle.fill")
                     .rbwmFont(size: 12, weight: .semibold)
-                    .foregroundStyle(.green)
+                    .foregroundStyle(Color.statusSuccess)
             }
         }
         .padding(18)

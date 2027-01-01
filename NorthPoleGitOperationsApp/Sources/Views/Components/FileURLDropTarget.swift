@@ -25,11 +25,11 @@ private struct FileURLDropTarget: ViewModifier {
             .overlay {
                 if isTargeted || isInvalidDrop {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill((isInvalidDrop ? Color.red : Color.themeAccent).opacity(0.14))
+                        .fill((isInvalidDrop ? Color.statusDanger : Color.themeAccent).opacity(0.14))
                         .overlay {
                             RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(
-                                    (isInvalidDrop ? Color.red : Color.themeAccent).opacity(0.85),
+                                    (isInvalidDrop ? Color.statusDanger : Color.themeAccent).opacity(0.85),
                                     lineWidth: 1.5
                                 )
                         }

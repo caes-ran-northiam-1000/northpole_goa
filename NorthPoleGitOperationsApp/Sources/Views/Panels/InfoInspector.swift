@@ -79,7 +79,7 @@ struct InfoInspector: View {
                         Divider()
                         metadataSection(metadata)
                     } else if let metadataError {
-                        Text(metadataError).rbwmFont(size: 12).foregroundStyle(.red)
+                        Text(metadataError).rbwmFont(size: 12).foregroundStyle(Color.statusDanger)
                     } else {
                         ProgressView("Loading metadata…").rbwmFont(size: 12)
                     }
@@ -209,7 +209,7 @@ struct InfoInspector: View {
                 }
             }
             if let folderSizeError {
-                Text(folderSizeError).rbwmFont(size: 12).foregroundStyle(.red).textSelection(.enabled)
+                Text(folderSizeError).rbwmFont(size: 12).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             if let folderSizeResult {
                 metadataRow("Files / Folders", value: "\(folderSizeResult.files.formatted()) / \(folderSizeResult.directories.formatted())")

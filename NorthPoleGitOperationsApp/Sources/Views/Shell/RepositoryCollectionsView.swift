@@ -46,7 +46,7 @@ struct RepositoryCollectionsView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(newCollectionName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            if let validationMessage { Text(validationMessage).font(.caption).foregroundStyle(Color.orange) }
+            if let validationMessage { Text(validationMessage).font(.caption).foregroundStyle(Color.statusWarning) }
             if collections.isEmpty {
                 Text("Create groups such as Product, Infrastructure, Client work or Active projects.")
                     .font(.callout).foregroundStyle(Color.textSecondary).padding(.vertical, 4)

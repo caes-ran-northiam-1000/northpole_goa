@@ -105,7 +105,7 @@ struct GitBranchComparisonSheet: View {
             }
 
             if let errorMessage, details != nil {
-                Text(errorMessage).font(.caption).foregroundStyle(Color.red).textSelection(.enabled)
+                Text(errorMessage).font(.caption).foregroundStyle(Color.statusDanger).textSelection(.enabled)
             }
             HStack {
                 Spacer()

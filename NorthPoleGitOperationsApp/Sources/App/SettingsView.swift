@@ -52,6 +52,7 @@ private enum SettingsDestination: String, CaseIterable, Identifiable {
 
 struct SettingsView: View {
     @AppStorage("rbwm.appearance") private var appearance = AppAppearance.system.rawValue
+    @AppStorage("rbwm.accentsEnabled") private var accentsEnabled = true
     @AppStorage("rbwm.defaultViewMode") private var defaultViewMode = ViewMode.grid.rawValue
     @AppStorage("rbwm.cardSize") private var cardSize = CardSizePreset.medium.rawValue
     @AppStorage("rbwm.cornerStyle") private var cornerStyle = CornerStyle.medium.rawValue
@@ -208,6 +209,10 @@ struct SettingsView: View {
                     .labelsHidden()
                     .pickerStyle(.segmented)
                     .frame(width: 260)
+                }
+                SettingsRow("Accent colors", description: "Use colorful emphasis across selection, controls, and highlights.") {
+                    Toggle("Accent colors", isOn: $accentsEnabled)
+                        .labelsHidden()
                 }
             }
             SettingsCard("Browsing density", subtitle: "Tune the scale and rhythm of file cards.", symbol: "square.grid.2x2") {

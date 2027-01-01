@@ -180,7 +180,7 @@ struct BrowserToolbar: View {
             ZStack(alignment: .leading) {
                 if addressError {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.red)
+                        .foregroundStyle(Color.statusDanger)
                         .rbwmFont(size: 12)
                         .padding(.leading, 10)
                 }
@@ -198,7 +198,7 @@ struct BrowserToolbar: View {
                         }
                 } else {
                     Text(displayAddress)
-                        .foregroundStyle(addressError ? .red : .textPrimary)
+                        .foregroundStyle(addressError ? Color.statusDanger : .textPrimary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .frame(maxWidth: .infinity)
@@ -230,7 +230,7 @@ struct BrowserToolbar: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(
-            addressError ? Color.red.opacity(0.1) : Color.searchAddressBackground,
+            addressError ? Color.statusDanger.opacity(0.1) : Color.searchAddressBackground,
             in: Capsule()
         )
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.1), lineWidth: 1))
@@ -368,9 +368,9 @@ private struct GitStatusPill: View {
 
     private var stateColor: Color {
         switch status.pillState {
-        case .clean: .green
-        case .changes: .orange
-        case .conflicts: .red
+        case .clean: Color.statusSuccess
+        case .changes: Color.statusWarning
+        case .conflicts: Color.statusDanger
         }
     }
 

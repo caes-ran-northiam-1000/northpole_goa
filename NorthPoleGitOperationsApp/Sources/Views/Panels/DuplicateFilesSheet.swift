@@ -60,7 +60,7 @@ struct DuplicateFilesSheet: View {
                         systemImage: "exclamationmark.triangle"
                     )
                     .rbwmFont(size: 12)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
                 }
                 if result.unreadableFiles > 0 {
                     Text("\(result.unreadableFiles.formatted()) files could not be read or changed during scanning.")

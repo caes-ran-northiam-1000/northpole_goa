@@ -86,11 +86,11 @@ struct GitFileDiffSheet: View {
                             Text("+\(diffStats.additions)")
                                 .rbwmFont(size: 11, weight: .semibold)
                                 .monospacedDigit()
-                                .foregroundStyle(.green)
+                                .foregroundStyle(Color.statusSuccess)
                             Text("-\(diffStats.deletions)")
                                 .rbwmFont(size: 11, weight: .semibold)
                                 .monospacedDigit()
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Color.statusDanger)
                         }
                     }
                     Text(currentEntry.path)
@@ -701,13 +701,13 @@ struct GitSideBySideDiffView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
-        .background(Color.blue.opacity(0.055))
+        .background(Color.statusInfo.opacity(0.055))
     }
 
     private func columnHeader(_ title: String, isBefore: Bool) -> some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(isBefore ? Color.red.opacity(0.75) : Color.green.opacity(0.75))
+                .fill(isBefore ? Color.statusDanger.opacity(0.75) : Color.statusSuccess.opacity(0.75))
                 .frame(width: 8, height: 8)
             Text(title)
                 .rbwmFont(size: 12, weight: .semibold)
@@ -723,9 +723,9 @@ struct GitSideBySideDiffView: View {
     private func side(_ value: String, number: Int?, kind: GitSideBySideRow.Kind, isLeft: Bool) -> some View {
         let tint: Color = {
             switch kind {
-            case .removed: Color.red.opacity(isLeft ? 0.09 : 0.025)
-            case .added: Color.green.opacity(isLeft ? 0.025 : 0.09)
-            case .changed: (isLeft ? Color.red : Color.green).opacity(0.075)
+            case .removed: Color.statusDanger.opacity(isLeft ? 0.09 : 0.025)
+            case .added: Color.statusSuccess.opacity(isLeft ? 0.025 : 0.09)
+            case .changed: (isLeft ? Color.statusDanger : Color.statusSuccess).opacity(0.075)
             case .context, .hunk: Color.clear
             }
         }()

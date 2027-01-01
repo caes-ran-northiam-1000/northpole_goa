@@ -40,7 +40,7 @@ struct GitCreatePullRequestSheet: View {
             if let createdPullRequest {
                 Label("#\(createdPullRequest.number) · \(createdPullRequest.title)", systemImage: "checkmark.circle.fill")
                     .font(.headline)
-                    .foregroundStyle(Color.green)
+                    .foregroundStyle(Color.statusSuccess)
                     .textSelection(.enabled)
                 Button {
                     NSWorkspace.shared.open(createdPullRequest.htmlURL)
@@ -89,7 +89,7 @@ struct GitCreatePullRequestSheet: View {
                 if let errorMessage {
                     Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                         .font(.caption)
-                        .foregroundStyle(Color.red)
+                        .foregroundStyle(Color.statusDanger)
                         .textSelection(.enabled)
                 }
 
