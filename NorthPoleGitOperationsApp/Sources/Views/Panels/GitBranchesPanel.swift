@@ -731,15 +731,15 @@ struct GitBranchesPanel: View {
 
     private func branchCardControls(_ branch: GitBranch) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: 8) {
                 if !branch.isCurrent {
                     Button {
                         run { try await service.checkoutBranch(branch.name, in: status.root, overridePath: gitOverridePath) }
                     } label: {
-                        Label("Switch", systemImage: "arrow.turn.up.left")
+                        branchActionLabel("Switch", systemImage: "arrow.turn.up.left")
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.large)
                     .disabled(isWorking || hasWorkingChanges)
                     .help(hasWorkingChanges ? "Commit or stash changes before switching branches." : "Switch to this branch.")
                 }
@@ -747,29 +747,29 @@ struct GitBranchesPanel: View {
                 Button {
                     activeSheet = .bring(branch)
                 } label: {
-                    Label("Bring", systemImage: "arrow.down.to.line")
+                    branchActionLabel("Bring", systemImage: "arrow.down.to.line")
                 }
                 .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                .controlSize(.large)
                 .disabled(isWorking || hasWorkingChanges || branches.filter { $0.id != branch.id }.isEmpty)
                 .help(hasWorkingChanges ? "Commit or stash changes before bringing branches." : "Merge selected branches into this branch.")
 
                 Button {
                     activeSheet = .rename(branch)
                 } label: {
-                    Label("Rename", systemImage: "pencil")
+                    branchActionLabel("Rename", systemImage: "pencil")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.large)
                 .disabled(isWorking)
 
                 Button {
                     activeSheet = .upstream(branch)
                 } label: {
-                    Label("Set upstream", systemImage: "point.3.connected.trianglepath.dotted")
+                    branchActionLabel("Set upstream", systemImage: "point.3.connected.trianglepath.dotted")
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
+                .controlSize(.large)
                 .disabled(isWorking || remotes.isEmpty)
                 .help(remotes.isEmpty ? "Add a remote before setting an upstream." : "Choose the remote branch this branch tracks.")
 
@@ -779,25 +779,32 @@ struct GitBranchesPanel: View {
                     Button {
                         run { try await service.mergeBranch(branch.fullName, in: status.root, overridePath: gitOverridePath) }
                     } label: {
-                        Label("Merge", systemImage: "arrow.triangle.merge")
+                        branchActionLabel("Merge", systemImage: "arrow.triangle.merge")
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.large)
                     .disabled(isWorking || hasWorkingChanges)
 
                     Button(role: .destructive) {
                         pendingDelete = branch
                     } label: {
-                        Label("Delete", systemImage: "trash")
+                        branchActionLabel("Delete", systemImage: "trash")
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .controlSize(.large)
                     .disabled(isWorking)
                 }
             }
-            .rbwmFont(size: 11)
         }
         .accessibilityLabel("Actions for \(branch.name)")
+    }
+
+    private func branchActionLabel(_ title: String, systemImage: String) -> some View {
+        Label(title, systemImage: systemImage)
+            .font(.system(size: 10.4, weight: .semibold))
+            .padding(.horizontal, 6.5)
+            .padding(.vertical, 4.55)
+            .frame(minHeight: 28.6)
     }
 
     private func remoteBranchCard(_ branch: GitBranch) -> some View {
@@ -893,18 +900,18 @@ struct GitBranchesPanel: View {
                     )
                 }
             } label: {
-                Label("Push", systemImage: "arrow.up")
+                branchActionLabel("Push", systemImage: "arrow.up")
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.large)
             .disabled(isWorking || upstreamDestination(for: upstream) == nil)
             Button {
                 run { try await service.pullFastForward(branch: branch, in: status.root, overridePath: gitOverridePath) }
             } label: {
-                Label("Pull", systemImage: "arrow.down")
+                branchActionLabel("Pull", systemImage: "arrow.down")
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.large)
             .disabled(isWorking || hasWorkingChanges)
         } else if !remotes.isEmpty {
             Menu {
@@ -922,10 +929,10 @@ struct GitBranchesPanel: View {
                     .disabled(isWorking)
                 }
             } label: {
-                Label("Publish", systemImage: "arrow.up")
+                branchActionLabel("Publish", systemImage: "arrow.up")
             }
             .buttonStyle(.bordered)
-            .controlSize(.small)
+            .controlSize(.large)
         }
     }
 
