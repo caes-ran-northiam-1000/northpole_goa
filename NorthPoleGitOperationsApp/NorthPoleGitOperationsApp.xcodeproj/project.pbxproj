@@ -20,6 +20,7 @@
 		1255916FAD85684CFE258635 /* SearchModeSettingsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD748F5DDED83D440B8D0DBB /* SearchModeSettingsCard.swift */; };
 		1318713CB32787263BAF27AB /* RBWMMotion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D77A036215D52C08A357D50 /* RBWMMotion.swift */; };
 		1325FA1A729008FC359E2538 /* FileGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 891A4F1ECB8628BB29999597 /* FileGlyph.swift */; };
+		141E88E834947B414C024E6A /* WorkflowLibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E319CB020E6C7CE72042E48 /* WorkflowLibraryView.swift */; };
 		15020942275B79C5A76D8EE7 /* MainView+Composition.swift in Sources */ = {isa = PBXBuildFile; fileRef = F945E70EBDE033E87D6B16CB /* MainView+Composition.swift */; };
 		1537742A4C072A4E1A86E4EC /* RightPanels.swift in Sources */ = {isa = PBXBuildFile; fileRef = F357381E5E8F30F41B75DAF3 /* RightPanels.swift */; };
 		19281B8CC87CAA977D2DA0E5 /* GridContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60D72DF936F05F91B1DE628B /* GridContentView.swift */; };
@@ -102,6 +103,7 @@
 		70485F2B82DEAB7047144A88 /* GitBranchesPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8086088CC00CB2734984FAA8 /* GitBranchesPanel.swift */; };
 		73875F535B87F96CB4563E93 /* BrowserSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FC0F4EEE526B09BD2CEEC39 /* BrowserSelection.swift */; };
 		73E65F902934F2B4636D38E7 /* GitCommitDiffWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5318344D8C91D33F13F98512 /* GitCommitDiffWindow.swift */; };
+		73E827B63DCA4087E8AE182F /* WorkflowOrchestration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BF68010D05732C50510B143 /* WorkflowOrchestration.swift */; };
 		751FF6376D29F086FD5A799F /* QuickOpenPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23617D66DF4BA0022BA17129 /* QuickOpenPanel.swift */; };
 		76C1E3966BFA966C1FAB6E2D /* GitBranchAuxiliarySections.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4076B5E68B0B96EDDBFA09E /* GitBranchAuxiliarySections.swift */; };
 		77ABFCBA9275ABB95DA13C83 /* SearchRankingService.swift in Sources */ = {isa = PBXBuildFile; fileRef = A63A7D51666B858DAE41DD47 /* SearchRankingService.swift */; };
@@ -205,12 +207,23 @@
 		F933D6D4078931D44282117A /* PinMeWindowRoot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37C575D9A1A85B0354466080 /* PinMeWindowRoot.swift */; };
 		F94947252CEA1BDDDB787B92 /* MainView+DurableRecovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A71EACA4600E6FC937AE6C5D /* MainView+DurableRecovery.swift */; };
 		F9590FB632BC17FEEC4CF409 /* ColumnsContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E5F3F9C08D1EA79B6BE6204 /* ColumnsContentView.swift */; };
+		F95F6402068B0C14E568A82D /* WorkflowOrchestrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DE961B43A4AB25D25C3AFDF /* WorkflowOrchestrationTests.swift */; };
 		FD3553B7B643459260488CCE /* GitFileHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30211173512DFFAF49CCBDF6 /* GitFileHistoryService.swift */; };
 		FD55E3FC1F819239BC3F1381 /* MainView+DragCopy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EC738627DFFC513C1E8F7A0 /* MainView+DragCopy.swift */; };
 		FE8153E17D86D34993AED07E /* TabModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 602B4EE0B0E4B9CABC68DF87 /* TabModel.swift */; };
 		FEAFDF2DB91E8A28A88AFC6C /* SessionRecoveryCopyWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14D018523E2713A90E033FD3 /* SessionRecoveryCopyWriter.swift */; };
 		FF936D8EA821DC3A1B4D3149 /* DuplicateFileService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCBE1CC59ACA95C640B87FF0 /* DuplicateFileService.swift */; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		305218664EB2E22E81F3EA06 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 040DA8129E16625011F86EEF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 768B2DB9FB9321451F560D80;
+			remoteInfo = NorthPoleGitOperationsApp;
+		};
+/* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
 		01D12711D9081C1863663EB8 /* FileItemAction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileItemAction.swift; sourceTree = "<group>"; };
@@ -277,10 +290,12 @@
 		41619CF240C9A7CB7B96CB9D /* WorkspaceToolsSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceToolsSheet.swift; sourceTree = "<group>"; };
 		41F099C0B2115BEB90D64E8A /* MainView+Support.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "MainView+Support.swift"; sourceTree = "<group>"; };
 		4307B4783C1598885ACD7F49 /* DirectoryPresentationIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DirectoryPresentationIndex.swift; sourceTree = "<group>"; };
+		452C057E8C50F976F240AB1C /* NorthPoleGitOperationsAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NorthPoleGitOperationsAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		456368F9D377B2F92EA0001F /* FilterSetFiltering.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilterSetFiltering.swift; sourceTree = "<group>"; };
 		46655A0E6A6CFB22DC93324E /* GitHistoryPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitHistoryPanel.swift; sourceTree = "<group>"; };
 		49C66ABAC56E6E0326AF3962 /* GitPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitPanel.swift; sourceTree = "<group>"; };
 		4BC173FB54B2FAE3B0B0F92C /* GitDiffPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitDiffPolicy.swift; sourceTree = "<group>"; };
+		4BF68010D05732C50510B143 /* WorkflowOrchestration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowOrchestration.swift; sourceTree = "<group>"; };
 		4C9D470977675E828E47F1C8 /* FileOperationBanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileOperationBanner.swift; sourceTree = "<group>"; };
 		4D77A036215D52C08A357D50 /* RBWMMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RBWMMotion.swift; sourceTree = "<group>"; };
 		4EFF5D1B166C8A1153A8366A /* ZipArchiveBrowserSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipArchiveBrowserSheet.swift; sourceTree = "<group>"; };
@@ -308,6 +323,8 @@
 		6726C1F9FF3F2EDA80CB8417 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
 		6BC52096549DA5A9110C4233 /* GitModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GitModels.swift; sourceTree = "<group>"; };
 		6DA5BD775DA47DF0EA5740DD /* FileSort.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSort.swift; sourceTree = "<group>"; };
+		6DE961B43A4AB25D25C3AFDF /* WorkflowOrchestrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowOrchestrationTests.swift; sourceTree = "<group>"; };
+		6E319CB020E6C7CE72042E48 /* WorkflowLibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkflowLibraryView.swift; sourceTree = "<group>"; };
 		6EC2013DDD179E21B9C42252 /* ActivityCSVExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivityCSVExporter.swift; sourceTree = "<group>"; };
 		713BF26F8457EDFBC1460AEB /* FileTransferEstimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileTransferEstimator.swift; sourceTree = "<group>"; };
 		717741695898A4EED4EA9092 /* FileGlyphMapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileGlyphMapping.swift; sourceTree = "<group>"; };
@@ -441,6 +458,7 @@
 			isa = PBXGroup;
 			children = (
 				B347E80139BA63CC51FF8BDD /* Sources */,
+				632FFCF3F9E43D43AC7313BB /* Tests */,
 				EC1CA3CA1F8264F57AEFA4C2 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -575,6 +593,14 @@
 			path = PreviewSupport;
 			sourceTree = "<group>";
 		};
+		632FFCF3F9E43D43AC7313BB /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				6DE961B43A4AB25D25C3AFDF /* WorkflowOrchestrationTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
 		91074FDCCFCB9064751AD103 /* Components */ = {
 			isa = PBXGroup;
 			children = (
@@ -624,6 +650,7 @@
 				6726C1F9FF3F2EDA80CB8417 /* SidebarView.swift */,
 				D1FCFDA1A4DA2D32A51AEAFF /* StoreNoticeBanner.swift */,
 				F540110F265F855E84FBB871 /* TabBar.swift */,
+				6E319CB020E6C7CE72042E48 /* WorkflowLibraryView.swift */,
 				519FC444A31BFD42D904EEDA /* WorkspaceCommandCenterView.swift */,
 				C2CCD4C51EFF97308B008BE6 /* WorkspaceInsightsView.swift */,
 			);
@@ -701,6 +728,7 @@
 				9EA245E980E4D7F11659394A /* TerminalFolderLauncher.swift */,
 				18BC1407AA8C12B51A7BDC9B /* ThumbnailService.swift */,
 				2B2EB55180B003CA8FBC0179 /* ViewProfileStore.swift */,
+				4BF68010D05732C50510B143 /* WorkflowOrchestration.swift */,
 				0F183F535C24999A675874F7 /* WorkspaceStore.swift */,
 			);
 			path = Services;
@@ -734,6 +762,7 @@
 			isa = PBXGroup;
 			children = (
 				5306EC2511F961676823594A /* NorthPoleGitOperationsApp.app */,
+				452C057E8C50F976F240AB1C /* NorthPoleGitOperationsAppTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -753,6 +782,24 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		2ED979CFAD3306A88A8B3EA6 /* NorthPoleGitOperationsAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 074BE5D8FEB0F6C69D11D7EA /* Build configuration list for PBXNativeTarget "NorthPoleGitOperationsAppTests" */;
+			buildPhases = (
+				587605569E081A49E1D66DF4 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6DADC20ABCA418FFA236F39B /* PBXTargetDependency */,
+			);
+			name = NorthPoleGitOperationsAppTests;
+			packageProductDependencies = (
+			);
+			productName = NorthPoleGitOperationsAppTests;
+			productReference = 452C057E8C50F976F240AB1C /* NorthPoleGitOperationsAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		768B2DB9FB9321451F560D80 /* NorthPoleGitOperationsApp */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 854263E3AB22EE80F7E00FEE /* Build configuration list for PBXNativeTarget "NorthPoleGitOperationsApp" */;
@@ -781,6 +828,10 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
+					2ED979CFAD3306A88A8B3EA6 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Manual;
+					};
 					768B2DB9FB9321451F560D80 = {
 						DevelopmentTeam = "";
 						ProvisioningStyle = Manual;
@@ -802,6 +853,7 @@
 			projectRoot = "";
 			targets = (
 				768B2DB9FB9321451F560D80 /* NorthPoleGitOperationsApp */,
+				2ED979CFAD3306A88A8B3EA6 /* NorthPoleGitOperationsAppTests */,
 			);
 		};
 /* End PBXProject section */
@@ -845,6 +897,14 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		587605569E081A49E1D66DF4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F95F6402068B0C14E568A82D /* WorkflowOrchestrationTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		9BE0D3F9EA112D82C4C0EB67 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -1041,6 +1101,8 @@
 				1030635FC15F119888E159F4 /* ViewOptionsPopover.swift in Sources */,
 				3D3E49539B921836007CCD5E /* ViewProfileStore.swift in Sources */,
 				7E16FB05787D0C418D9837AD /* WindowModel.swift in Sources */,
+				141E88E834947B414C024E6A /* WorkflowLibraryView.swift in Sources */,
+				73E827B63DCA4087E8AE182F /* WorkflowOrchestration.swift in Sources */,
 				EC1236AABD3D932A0F0412DF /* WorkspaceCommandCenterView.swift in Sources */,
 				B10E1DCBAA43AF64CA367741 /* WorkspaceInsightsView.swift in Sources */,
 				82E37127A258FDD29E8C85C6 /* WorkspaceStore.swift in Sources */,
@@ -1050,6 +1112,14 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		6DADC20ABCA418FFA236F39B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 768B2DB9FB9321451F560D80 /* NorthPoleGitOperationsApp */;
+			targetProxy = 305218664EB2E22E81F3EA06 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		0E035999623A5789C967C77B /* Release */ = {
@@ -1126,6 +1196,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_TESTABILITY = YES;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Resources/Info.plist;
@@ -1141,6 +1212,42 @@
 			};
 			name = Debug;
 		};
+		573D8C4611FC3699A708D809 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.npolegoa.app.tests;
+				SDKROOT = macosx;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NorthPoleGitOperationsApp.app/Contents/MacOS/NorthPoleGitOperationsApp";
+			};
+			name = Debug;
+		};
+		74352CBB163452EE42A8BD0E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.npolegoa.app.tests;
+				SDKROOT = macosx;
+				SWIFT_TREAT_WARNINGS_AS_ERRORS = YES;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NorthPoleGitOperationsApp.app/Contents/MacOS/NorthPoleGitOperationsApp";
+			};
+			name = Release;
+		};
 		BC1B9D8A7C56AAD8ACB8E50B /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -1151,6 +1258,7 @@
 				COMBINE_HIDPI_IMAGES = YES;
 				ENABLE_APP_SANDBOX = NO;
 				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_TESTABILITY = YES;
 				GCC_TREAT_WARNINGS_AS_ERRORS = YES;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Sources/Resources/Info.plist;
@@ -1240,6 +1348,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		074BE5D8FEB0F6C69D11D7EA /* Build configuration list for PBXNativeTarget "NorthPoleGitOperationsAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				573D8C4611FC3699A708D809 /* Debug */,
+				74352CBB163452EE42A8BD0E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
 		854263E3AB22EE80F7E00FEE /* Build configuration list for PBXNativeTarget "NorthPoleGitOperationsApp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

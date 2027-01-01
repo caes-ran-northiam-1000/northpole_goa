@@ -1215,18 +1215,18 @@ actor WorkflowRunHistoryStore {
     private static func historyMessage(for outcome: WorkflowTargetOutcome) -> String {
         switch outcome.state {
         case .completed:
-            "All planned steps completed."
+            return "All planned steps completed."
         case .failed:
-            "One or more steps failed. Review the live execution result; no automatic retry was performed."
+            return "One or more steps failed. Review the live execution result; no automatic retry was performed."
         case .blocked:
             if outcome.message.hasPrefix("Preconditions not met:") {
                 return String(outcome.message.prefix(240))
             }
-            "Blocked before execution. Refresh status and review the current repository state."
+            return "Blocked before execution. Refresh status and review the current repository state."
         case .stale:
-            "Repository state changed after preview. Refresh and create a new plan."
+            return "Repository state changed after preview. Refresh and create a new plan."
         case .cancelled:
-            "Stopped before all planned work completed."
+            return "Stopped before all planned work completed."
         }
     }
 

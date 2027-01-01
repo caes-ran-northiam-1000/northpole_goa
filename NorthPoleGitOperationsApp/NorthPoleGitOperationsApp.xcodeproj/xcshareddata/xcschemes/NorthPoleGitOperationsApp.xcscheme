@@ -33,14 +33,27 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "768B2DB9FB9321451F560D80"
-            BuildableName = "NorthPoleGitOperationsApp.app"
-            BlueprintName = "NorthPoleGitOperationsApp"
+            BlueprintIdentifier = "2ED979CFAD3306A88A8B3EA6"
+            BuildableName = "NorthPoleGitOperationsAppTests.xctest"
+            BlueprintName = "NorthPoleGitOperationsAppTests"
             ReferencedContainer = "container:NorthPoleGitOperationsApp.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
       <Testables>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "2ED979CFAD3306A88A8B3EA6"
+               BuildableName = "NorthPoleGitOperationsAppTests.xctest"
+               BlueprintName = "NorthPoleGitOperationsAppTests"
+               ReferencedContainer = "container:NorthPoleGitOperationsApp.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
+      <CommandLineArguments>
+      </CommandLineArguments>
    </TestAction>
    <LaunchAction
       buildConfiguration = "Debug"
